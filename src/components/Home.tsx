@@ -38,12 +38,12 @@ export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (has
           <span className="mode-name">Dictionary</span>
           <span className="mode-copy">Search a question and read every answer on its sheet.</span>
         </button>
-        <button type="button" className="mode-card" onClick={() => onNavigate('#/stats')}>
+        <button type="button" className="mode-card" onClick={() => onNavigate('#/strategy')}>
           <img className="sprite" src={publicUrl('art/deepcut.png')} alt="" width={72} height={72} />
           <span className="mode-kicker">Mode 04</span>
-          <span className="mode-name">Statistics</span>
+          <span className="mode-name">Strategy</span>
           <span className="mode-copy">
-            Best krillions, the prompts to work on, and overall knowledge and accuracy.
+            The answers that keep coming back, where each one landed, and which to go for or skip.
           </span>
         </button>
       </div>

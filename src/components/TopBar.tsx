@@ -6,7 +6,7 @@ export function TopBar({
   onHome,
   logCount,
 }: {
-  mode: 'Learn' | 'Practice' | 'Dictionary' | 'Statistics'
+  mode: 'Learn' | 'Practice' | 'Dictionary' | 'Strategy'
   points: number
   onHome: () => void
   logCount?: number
