@@ -972,6 +972,7 @@ h1 {
 .strat-questions button:hover { background: rgba(77, 227, 255, 0.1); }
 .strat-questions button:hover span { text-decoration: underline; text-decoration-color: var(--glow); }
 .strat-questions small { color: var(--muted); font-size: 15px; white-space: nowrap; }
+.strat-landed { display: block; color: var(--gold); font-size: 18px; font-style: normal; }
 
 .strat-more { margin-top: 18px; }
 

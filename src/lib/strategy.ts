@@ -16,9 +16,23 @@ type RawStrategy = {
   q: [id: string, text: string, dive: number, date: string, topic: number][]
   a: RawRow[]
   cat: [head: string, questions: number, picks: RawRow[], traps: RawRow[], topic: number][]
+  /** Common autocorrects: [typed, flat], flat = [qIndex, tierIndex, landedIndex, corrected, ...]. */
+  ac?: [typed: string, flat: number[]][]
+  acw?: string[]
 }
 
-export type Hit = { id: string; text: string; dive: number; date: string; tier: Tier; topic: number }
+export type Hit = {
+  id: string
+  text: string
+  dive: number
+  date: string
+  tier: Tier
+  topic: number
+  /** Autocorrects only: the sheet answer the typed string turned into. */
+  landed?: string
+  /** Autocorrects only: false when the typed string was itself on the sheet. */
+  corrected?: boolean
+}
 
 export type AnswerRow = {
   answer: string
@@ -46,6 +60,8 @@ export type Strategy = {
   topicSizes: number[]
   answers: AnswerRow[]
   playbooks: Playbook[]
+  /** Short strings the game's typo fix turns into real answers on many questions. */
+  autocorrects: AnswerRow[]
 }
 
 /** A topic needs this share of an answer's questions to show as one of its tags. */
@@ -86,6 +102,22 @@ function toRow(raw: RawRow, questions: RawStrategy['q']): AnswerRow {
   return makeRow(answer, hits)
 }
 
+function toAutocorrect([typed, flat]: [string, number[]], questions: RawStrategy['q'], words: string[]): AnswerRow {
+  const hits: Hit[] = []
+  for (let i = 0; i < flat.length; i += 4) {
+    const [id, text, dive, date, topic] = questions[flat[i]]
+    hits.push({ id, text, dive, date, topic, tier: TIERS[flat[i + 1]], landed: words[flat[i + 2]], corrected: flat[i + 3] === 1 })
+  }
+  return makeRow(typed, hits)
+}
+
+/** Questions where an autocorrect string was fixed into an answer worth Rare (60) or more. */
+export function deepFixes(row: AnswerRow): number {
+  let n = 0
+  for (const hit of row.hits) if (hit.corrected && (hit.tier === 'krillion' || hit.tier === 'deepcut' || hit.tier === 'rare')) n += 1
+  return n
+}
+
 /** The same answer counted only on questions from one topic, or null if it never appeared there. */
 export function withinTopic(row: AnswerRow, topic: number): AnswerRow | null {
   const hits = row.hits.filter((hit) => hit.topic === topic)
@@ -116,6 +148,7 @@ export function loadStrategy(): Promise<Strategy> {
         picks: picks.map((row) => toRow(row, raw.q)),
         traps: traps.map((row) => toRow(row, raw.q)),
       })),
+      autocorrects: (raw.ac ?? []).map((row) => toAutocorrect(row, raw.q, raw.acw ?? [])),
     }))
   pending.catch(() => {
     pending = null

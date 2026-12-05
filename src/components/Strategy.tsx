@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { TIERS } from '../types'
 import { fold } from '../lib/rules'
 import { TIER_META } from '../lib/tiers'
-import { deepShare, loadStrategy, verdictOf, withinTopic, type AnswerRow, type Strategy as StrategyData } from '../lib/strategy'
+import { deepFixes, deepShare, loadStrategy, verdictOf, withinTopic, type AnswerRow, type Strategy as StrategyData } from '../lib/strategy'
 import { CopyChip } from './CopyChip'
 import { Descending } from './Descending'
 import { Sprite } from './Sprite'
@@ -14,7 +14,7 @@ const SOLID = 8
 /** Within one topic there are fewer questions, so the bar is lower. */
 const SOLID_IN_TOPIC = 4
 
-type Lens = 'common' | 'deep' | 'traps' | 'gems' | 'categories'
+type Lens = 'common' | 'deep' | 'traps' | 'gems' | 'autocorrect' | 'categories'
 
 const LENSES: { id: Lens; label: string; copy: string }[] = [
   { id: 'common', label: 'Most common', copy: 'Answers that turn up on the most questions. Open one to see where it landed each time.' },
@@ -29,6 +29,11 @@ const LENSES: { id: Lens; label: string; copy: string }[] = [
     copy: 'Recurring answers that usually score Schooler or lower. Everyone else thinks of them too.',
   },
   { id: 'gems', label: 'Past gems', copy: 'Answers that have been One in a Krillion, most repeated first.' },
+  {
+    id: 'autocorrect',
+    label: 'Autocorrects',
+    copy: 'Short strings the game fixes into a different real answer on question after question, usually a deep one. Open one to see what it turns into each time.',
+  },
   {
     id: 'categories',
     label: 'By category',
@@ -64,6 +69,8 @@ function AnswerDetail({
   onOpenQuestion: (id: string) => void
 }) {
   const verdict = verdictOf(row)
+  const auto = row.hits.some((hit) => hit.landed !== undefined)
+  const fixes = auto ? deepFixes(row) : 0
   const groups = TIERS.flatMap((tier) => {
     const hits = row.hits.filter((hit) => hit.tier === tier)
     return hits.length ? [{ tier, hits }] : []
@@ -71,11 +78,14 @@ function AnswerDetail({
   return (
     <div className="strat-detail">
       <p className="strat-verdict" data-tone={verdict.tone}>
-        {verdict.label}
+        {auto ? `Fixed into a Rare or deeper answer on ${fixes} ${topicName ? `${topicName} ` : ''}questions` : verdict.label}
       </p>
       <p className="strat-facts">
-        Average {Math.round(row.average)} points. Rare or deeper on {pct(deepShare(row))} of its {row.questions}{' '}
-        {topicName ? `${topicName} ` : ''}questions{row.gems ? `, and the gem ${row.gems === 1 ? 'once' : `${row.gems} times`}` : ''}.
+        {auto
+          ? `It counts on ${row.questions} questions in all and averages ${Math.round(row.average)} points. Type it as written: 4+ letters is what lets the game fix it.`
+          : null}
+        {auto ? null : `Average ${Math.round(row.average)} points.`}{auto ? null : <> Rare or deeper on {pct(deepShare(row))} of its {row.questions}{' '}
+        {topicName ? `${topicName} ` : ''}questions{row.gems ? `, and the gem ${row.gems === 1 ? 'once' : `${row.gems} times`}` : ''}.</>}
       </p>
       <div className="strat-copy">
         <CopyChip answer={row.answer} />
@@ -91,7 +101,12 @@ function AnswerDetail({
             {group.hits.map((hit) => (
               <li key={hit.id}>
                 <button type="button" onClick={() => onOpenQuestion(hit.id)} title="Open this question in Learn">
-                  <span>{hit.text}</span>
+                  <span>
+                    {hit.text}
+                    {hit.landed !== undefined ? (
+                      <em className="strat-landed">{hit.corrected ? `becomes ${hit.landed}` : 'on the sheet as typed'}</em>
+                    ) : null}
+                  </span>
                   <small>
                     Dive #{hit.dive} · {hit.date}
                   </small>
@@ -230,14 +245,17 @@ export function Strategy({
   const needle = fold(query)
 
   // Narrowing to a topic recounts every answer on that topic's questions only.
+  // Autocorrects are their own list; everything else reads the recurring answers.
+  const auto = lens === 'autocorrect'
   const pool = useMemo(() => {
     if (!data) return []
-    if (topic === null) return data.answers
-    return data.answers
+    const source = auto ? data.autocorrects : data.answers
+    if (topic === null) return source
+    return source
       .map((row) => withinTopic(row, topic))
       .filter((row): row is AnswerRow => row !== null)
       .sort((a, b) => b.questions - a.questions || b.average - a.average || a.answer.localeCompare(b.answer))
-  }, [data, topic])
+  }, [data, topic, auto])
 
   const solid = topic === null ? SOLID : SOLID_IN_TOPIC
 
@@ -252,9 +270,10 @@ export function Strategy({
       return all
         .filter((row) => row.questions >= solid && row.average <= 30)
         .sort((a, b) => a.average - b.average || b.questions - a.questions)
+    if (auto) return all.slice().sort((a, b) => deepFixes(b) - deepFixes(a) || b.questions - a.questions)
     if (lens === 'gems') return all.filter((row) => row.gems > 0).sort((a, b) => b.gems - a.gems || b.questions - a.questions)
     return all
-  }, [pool, lens, needle, solid])
+  }, [pool, lens, needle, solid, auto])
 
   const playbooks = data ? data.playbooks.filter((p) => topic === null || p.topic === topic) : []
   const playbook = playbooks.find((p) => p.head === head) ?? playbooks[0] ?? null
@@ -297,7 +316,7 @@ export function Strategy({
                   setQuery(event.target.value)
                   setOpenKey(null)
                 }}
-                placeholder="Find an answer"
+                placeholder={auto ? 'Find an autocorrect' : 'Find an answer'}
                 autoComplete="off"
               />
             </form>
@@ -357,7 +376,9 @@ export function Strategy({
 
             <p className="dictionary-note strat-lens-copy">
               {needle
-                ? `${rows.length.toLocaleString('en-US')} ${rows.length === 1 ? 'answer matches' : 'answers match'}${topicName ? ` in ${topicName}` : ''}. Only answers seen on ${data.minQuestions}+ questions, or gems seen twice, are here.`
+                ? auto
+                  ? `${rows.length.toLocaleString('en-US')} of the ${data.autocorrects.length} autocorrect strings match.`
+                  : `${rows.length.toLocaleString('en-US')} ${rows.length === 1 ? 'answer matches' : 'answers match'}${topicName ? ` in ${topicName}` : ''}. Only answers seen on ${data.minQuestions}+ questions, or gems seen twice, are here.`
                 : `${lensMeta.copy}${lens === 'deep' || lens === 'traps' ? ` Seen on ${solid}+ ${topicName ?? ''} questions.`.replace('  ', ' ') : ''}`}
             </p>
             <Legend />

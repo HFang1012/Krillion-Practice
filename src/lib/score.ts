@@ -1,6 +1,9 @@
 import type { Shard, Tier } from '../types'
-import { TIERS } from '../types'
-import { TIER_META } from './tiers'
+
+// Kept free of value imports so scripts/build-strategy.mjs can run this file in Node.
+// Must match TIERS in src/types.ts and the scores in src/lib/tiers.ts.
+const TIERS: Tier[] = ['krillion', 'deepcut', 'rare', 'schooler', 'tooclever', 'plankton']
+const TIER_SCORE: Record<Tier, number> = { krillion: 100, deepcut: 85, rare: 60, schooler: 30, tooclever: 15, plankton: 10 }
 
 export type Entry = {
   answer: string
@@ -88,7 +91,7 @@ function editAtMost(a: string, b: string, max: number): number | null {
 export function prepare(shard: Shard): Prepared {
   const byNorm = new Map<string, Entry>()
   for (const tier of TIERS) {
-    const score = TIER_META[tier].score
+    const score = TIER_SCORE[tier]
     for (const answer of shard.tiers[tier] ?? []) {
       const norm = normalize(answer)
       if (!norm) continue

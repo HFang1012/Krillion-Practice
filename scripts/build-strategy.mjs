@@ -7,6 +7,8 @@
  *   topics: string[]                       topic names; q[i][4] indexes into it
  *   a:   [display, gems, flat][]           flat = [qIndex, tierIndex, qIndex, tierIndex, ...]
  *   cat: [head, questionCount, picks, traps, topic][]   picks/traps are rows like `a`
+ *   ac:  [typed, flat][]                   common autocorrects; flat = [qIndex, tierIndex, landedIndex, corrected(0|1), ...]
+ *   acw: string[]                           the answers autocorrects landed on; landedIndex points here
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { fold } from '../src/lib/rules.ts'
 import { headOf } from './lexicon-core.mjs'
 import { TOPICS, topicOf } from './topics.mjs'
+import { findAutocorrects } from './autocorrect-core.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BANK = path.join(ROOT, 'public', 'bank')
@@ -41,9 +44,12 @@ const questions = index.prompts.map((meta) => [meta.id, meta.text, meta.dive, me
 const answers = new Map()
 /** head -> qIndex[] */
 const categories = new Map()
+/** Every sheet in question order, kept for the autocorrect search. */
+const sheets = []
 
 index.prompts.forEach((meta, qIndex) => {
   const shard = JSON.parse(fs.readFileSync(path.join(BANK, 'prompts', `${meta.id}.json`), 'utf8'))
+  sheets.push(shard)
   const head = headOf(meta.text)
   if (head) {
     if (!categories.has(head)) categories.set(head, [])
@@ -124,9 +130,25 @@ for (const [head, qList] of categories) {
 }
 playbooks.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 
+/** How many autocorrect strings ship. */
+const AUTOCORRECTS = 150
+const landedWords = []
+const landedIndex = new Map()
+const autocorrects = findAutocorrects(sheets, AUTOCORRECTS).map(({ typed, hits }) => {
+  const flat = []
+  for (const [q, tier, answer, corrected] of hits.sort((a, b) => TIERS.indexOf(a[1]) - TIERS.indexOf(b[1]) || a[0] - b[0])) {
+    if (!landedIndex.has(answer)) {
+      landedIndex.set(answer, landedWords.length)
+      landedWords.push(answer)
+    }
+    flat.push(q, TIERS.indexOf(tier), landedIndex.get(answer), corrected ? 1 : 0)
+  }
+  return [typed, flat]
+})
+
 fs.writeFileSync(
   OUT,
-  JSON.stringify({ builtAt: index.builtAt, through: index.through, minQuestions: MIN_QUESTIONS, topics: TOPICS, q: questions, a: main, cat: playbooks }),
+  JSON.stringify({ builtAt: index.builtAt, through: index.through, minQuestions: MIN_QUESTIONS, topics: TOPICS, q: questions, a: main, cat: playbooks, ac: autocorrects, acw: landedWords }),
 )
 const kb = Math.round(fs.statSync(OUT).size / 1024)
-console.log(`Wrote strategy: ${main.length.toLocaleString('en-US')} recurring answers, ${playbooks.length} category playbooks, ${kb} KB`)
+console.log(`Wrote strategy: ${main.length.toLocaleString('en-US')} recurring answers, ${playbooks.length} category playbooks, ${autocorrects.length} autocorrects, ${kb} KB`)
