@@ -798,83 +798,108 @@ h1 {
 /* Strategy: recurring answers across every sheet */
 .strat-sheet { width: min(920px, calc(100% - 28px)); }
 
-/* Core-sample colours: warm and bright is deep, dim and cold is shallow. */
-[data-tier="krillion"] { --core: #ff5d8f; }
-[data-tier="deepcut"] { --core: #ffd166; }
-[data-tier="rare"] { --core: #8af0a8; }
-[data-tier="schooler"] { --core: #4de3ff; }
-[data-tier="tooclever"] { --core: #3f7fd0; }
-[data-tier="plankton"] { --core: #34507a; }
+/* Tier colours straight from krillion.io: --tc is the UI text colour (its --tier-*),
+   --core is the brighter colour its descent gauge draws with. */
+.strat-sheet {
+  --kr-ink: #050a14;
+  --kr-panel: #0d1830;
+  --kr-panel-lit: #101d33;
+  --kr-edge: #1b3050;
+  --kr-lip: #0b1424;
+  --kr-gold: #ffe08a;
+}
+.strat-sheet [data-tier="plankton"] { --tc: #d7e1f2; --core: #8fa3c4; }
+.strat-sheet [data-tier="tooclever"] { --tc: #ffb35c; --core: #ff9f43; }
+.strat-sheet [data-tier="schooler"] { --tc: #7deaff; --core: #4de3ff; }
+.strat-sheet [data-tier="rare"] { --tc: #ff7bac; --core: #ff5252; }
+.strat-sheet [data-tier="deepcut"] { --tc: #bfa7ff; --core: #9d7bff; }
+.strat-sheet [data-tier="krillion"] { --tc: #ffe08a; --core: #ffd166; }
 
-.strat-search { margin-bottom: 18px; }
+/* Tracked, glowing cyan heading, like the game's "THE DAILY DIVE". */
+.strat-sheet .prompt {
+  color: var(--glow);
+  letter-spacing: 0.22em;
+  text-shadow: 0 2px 0 rgba(5, 10, 20, 0.4), 0 0 12px rgba(77, 227, 255, 0.5);
+}
 
+.strat-search { margin-bottom: 22px; }
+
+/* Lens tabs use the game's stacked-ring pixel frames: ink gap, edge, lip below. */
 .strat-lenses {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 16px 14px;
+  padding: 4px;
 }
 .strat-lens {
-  padding: 4px 14px;
-  background: rgba(5, 10, 20, 0.6);
-  border: 2px solid rgba(77, 227, 255, 0.35);
-  font-size: 24px;
+  padding: 6px 14px 4px;
+  background: var(--kr-panel);
+  border: none;
+  color: var(--muted);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 0 2px var(--kr-ink), 0 0 0 4px var(--kr-edge), 0 4px 0 4px var(--kr-lip);
 }
-.strat-lens:hover { border-color: var(--glow); }
+.strat-lens:hover { color: var(--text); box-shadow: 0 0 0 2px var(--kr-ink), 0 0 0 4px rgba(77, 227, 255, 0.55), 0 4px 0 4px var(--kr-lip); }
 .strat-lens.is-on {
-  background: var(--glow);
-  border-color: var(--glow);
-  color: var(--abyss);
-  box-shadow: 4px 4px 0 rgba(255, 93, 143, 0.55);
+  background: var(--kr-panel-lit);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--kr-ink), 0 0 0 4px var(--glow), 0 4px 0 4px #123048, 0 0 20px rgba(77, 227, 255, 0.3);
 }
 
-.strat-lens-copy { margin: 14px 0 0; max-width: 62ch; }
+.strat-lens-copy { margin: 16px 0 0; max-width: 62ch; }
 
-/* Topic filter: quieter than the lens tabs, louder than the category chips. */
-.strat-topics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.strat-topic {
+/* Topic and category chips copy the game's small link chips; the chosen one is its cyan badge. */
+.strat-topics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.strat-topic, .strat-head {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 1px 10px;
-  background: transparent;
-  border: 2px dashed rgba(125, 147, 184, 0.45);
-  font-size: 19px;
+  padding: 4px 10px 2px;
+  background: rgba(11, 21, 38, 0.85);
+  border: 1px solid var(--kr-edge);
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
-.strat-topic small { color: var(--muted); font-size: 14px; }
-.strat-topic:hover { border-color: var(--glow); }
-.strat-topic.is-on { border-style: solid; border-color: var(--pink); color: #ff8fb1; background: rgba(255, 93, 143, 0.1); }
-.strat-topic.is-on small { color: #ff8fb1; }
+.strat-topic small, .strat-head small { color: rgba(125, 147, 184, 0.75); font-size: 14px; letter-spacing: 0.04em; }
+.strat-topic:hover, .strat-head:hover { color: var(--text); border-color: rgba(77, 227, 255, 0.55); }
+.strat-topic.is-on, .strat-head.is-on {
+  background: var(--glow);
+  border-color: var(--glow);
+  color: var(--kr-panel-lit);
+  box-shadow: 0 0 0 2px var(--kr-ink);
+}
+.strat-topic.is-on small, .strat-head.is-on small { color: var(--kr-panel-lit); }
+/* Question types pick gold so they read apart from the topic filter above. */
+.strat-head.is-on { background: var(--kr-gold); border-color: var(--kr-gold); }
+
+/* Legend reads surface to trench, each tier with its sprite and krillion.io colour. */
+.strat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+}
+.strat-legend li { display: inline-flex; align-items: center; gap: 5px; color: var(--tc); }
+/* Swatch is the bar colour (the gauge palette), the label is the UI colour. */
+.strat-legend li::before { content: ""; width: 12px; height: 10px; background: var(--core); box-shadow: 0 0 0 1px var(--kr-ink); }
 
 .strat-label { display: grid; gap: 2px; min-width: 0; }
 .strat-tags { color: var(--muted); font-size: 16px; letter-spacing: 0.02em; }
 .strat-tags span + span::before { content: " / "; color: rgba(125, 147, 184, 0.55); }
-
-.strat-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 17px;
-}
-.strat-legend li::before {
-  content: "";
-  display: inline-block;
-  width: 14px;
-  height: 10px;
-  margin-right: 6px;
-  background: var(--core);
-}
 
 .strat-list {
   list-style: none;
   margin: 18px 0 0;
   padding: 0;
 }
-.strat-list > li { border-top: 2px solid rgba(77, 227, 255, 0.14); }
-.strat-list > li.is-open { border-top-color: var(--glow); }
+.strat-list > li { border-top: 2px dashed rgba(125, 147, 184, 0.28); }
+.strat-list > li.is-open { border-top: 2px solid var(--glow); }
 
 .strat-row {
   width: 100%;
@@ -906,16 +931,17 @@ h1 {
 .strat-count {
   display: grid;
   justify-items: end;
-  color: var(--gold);
+  color: var(--kr-gold);
   font-size: 26px;
   line-height: 0.95;
+  text-shadow: 0 0 8px rgba(255, 224, 138, 0.35);
 }
 .strat-count small { color: var(--muted); font-size: 14px; letter-spacing: 0.04em; }
 
 .strata {
   display: block;
   height: 16px;
-  border-bottom: 2px dotted rgba(125, 147, 184, 0.3);
+  border-bottom: 2px dashed rgba(125, 147, 184, 0.22);
 }
 .strata-core {
   display: flex;
@@ -923,39 +949,57 @@ h1 {
   width: var(--reach);
   height: 100%;
   padding: 2px;
-  background: var(--abyss);
-  border: 2px solid rgba(232, 241, 255, 0.22);
+  background: var(--kr-ink);
+  box-shadow: 0 0 0 2px var(--kr-edge);
 }
 .strata-core span { min-width: 3px; background: var(--core); }
 
 .strat-detail {
-  margin: 0 0 14px;
-  padding: 12px 14px 4px 16px;
-  border-left: 4px solid var(--glow);
-  background: rgba(5, 10, 20, 0.7);
+  margin: 4px 4px 22px;
+  padding: 14px 16px 8px;
+  background: var(--kr-panel);
+  box-shadow: 0 0 0 2px var(--kr-ink), 0 0 0 4px var(--kr-edge), 0 4px 0 4px var(--kr-lip);
 }
 
 .strat-verdict { margin: 0; font-size: 28px; }
-.strat-verdict[data-tone="deep"] { color: #ff8fb1; }
-.strat-verdict[data-tone="rare"] { color: var(--gold); }
-.strat-verdict[data-tone="mixed"] { color: var(--glow); }
-.strat-verdict[data-tone="trap"] { color: var(--muted); }
+.strat-verdict { text-shadow: 0 0 10px currentColor; }
+.strat-verdict[data-tone="deep"] { color: #bfa7ff; }
+.strat-verdict[data-tone="rare"] { color: #ff7bac; }
+.strat-verdict[data-tone="mixed"] { color: #7deaff; }
+.strat-verdict[data-tone="trap"] { color: #d7e1f2; text-shadow: none; }
 
 .strat-facts { margin: 2px 0 10px; color: var(--muted); font-size: 20px; max-width: 62ch; }
 .strat-copy { margin-bottom: 6px; }
 
-.strat-tier { margin-top: 14px; }
-.strat-tier .tier-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 22px;
+.strat-tier { margin-top: 26px; }
+
+/* The game's depth line: dashed, glowing in the tier colour, tag on the right. */
+.strat-tierline {
+  position: relative;
+  margin: 0 0 8px;
+  padding-top: 4px;
+  border-top: 2px dashed var(--tc);
+  box-shadow: 0 -6px 14px -10px var(--tc);
+  font-size: 17px;
   font-weight: 400;
 }
-.strat-tier .tier-kicker small { margin-left: auto; }
+.strat-tierline-tag {
+  position: absolute;
+  right: 0;
+  top: -22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 0 8px;
+  background: var(--kr-panel);
+  color: var(--tc);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 0 9px var(--tc);
+}
+.strat-tierline-tag small { color: var(--muted); font-size: 14px; letter-spacing: 0.04em; text-shadow: none; }
 
-.strat-questions { list-style: none; margin: 0; padding: 0 0 0 36px; }
+.strat-questions { list-style: none; margin: 0; padding: 0; }
 .strat-questions button {
   width: 100%;
   display: flex;
@@ -972,27 +1016,14 @@ h1 {
 .strat-questions button:hover { background: rgba(77, 227, 255, 0.1); }
 .strat-questions button:hover span { text-decoration: underline; text-decoration-color: var(--glow); }
 .strat-questions small { color: var(--muted); font-size: 15px; white-space: nowrap; }
-.strat-landed { display: block; color: var(--gold); font-size: 18px; font-style: normal; }
+.strat-landed { display: block; color: var(--kr-gold); font-size: 18px; font-style: normal; }
 
 .strat-more { margin-top: 18px; }
 
-.strat-heads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.strat-head {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 2px 10px;
-  background: transparent;
-  border: 2px solid rgba(125, 147, 184, 0.45);
-  font-size: 20px;
-}
-.strat-head small { color: var(--muted); font-size: 15px; }
-.strat-head:hover { border-color: var(--glow); }
-.strat-head.is-on { border-color: var(--gold); color: var(--gold); background: rgba(255, 209, 102, 0.1); }
-.strat-head.is-on small { color: var(--gold); }
+.strat-heads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
 .strat-playbook { margin-top: 30px; }
-.strat-playbook h2 { margin: 0; font-size: 34px; font-weight: 400; }
+.strat-playbook h2 { margin: 0; font-size: 30px; font-weight: 400; color: var(--glow); letter-spacing: 0.16em; text-shadow: 0 0 10px rgba(77, 227, 255, 0.45); }
 .strat-playbook .dictionary-note { margin-top: 2px; }
 
 @media (max-width: 640px) {

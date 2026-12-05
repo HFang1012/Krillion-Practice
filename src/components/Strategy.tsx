@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { TIERS } from '../types'
+import { TIERS, type Tier } from '../types'
 import { fold } from '../lib/rules'
 import { TIER_META } from '../lib/tiers'
 import { deepFixes, deepShare, loadStrategy, verdictOf, withinTopic, type AnswerRow, type Strategy as StrategyData } from '../lib/strategy'
@@ -43,16 +43,20 @@ const LENSES: { id: Lens; label: string; copy: string }[] = [
 
 const pct = (value: number) => `${Math.round(value * 100)}%`
 
+/** krillion.io's own order: surface to trench, plankton first and the gem at the bottom. */
+const DIVE_ORDER = [...TIERS].reverse()
+const mixOf = (row: AnswerRow, tier: Tier) => row.mix[TIERS.indexOf(tier)]
+
 /** A core sample: length is how many questions, bands are the tiers it landed in. */
 function Strata({ row, scale }: { row: AnswerRow; scale: number }) {
-  const summary = TIERS.map((tier, i) => (row.mix[i] ? `${row.mix[i]} ${TIER_META[tier].label}` : null))
+  const summary = DIVE_ORDER.map((tier) => (mixOf(row, tier) ? `${mixOf(row, tier)} ${TIER_META[tier].label}` : null))
     .filter(Boolean)
     .join(', ')
   return (
     <span className="strata" style={{ ['--reach' as string]: `${Math.max(6, (row.questions / scale) * 100)}%` }}>
       <span className="strata-core" role="img" aria-label={summary} title={summary}>
-        {TIERS.map((tier, i) =>
-          row.mix[i] ? <span key={tier} data-tier={tier} style={{ flexGrow: row.mix[i] }} /> : null,
+        {DIVE_ORDER.map((tier) =>
+          mixOf(row, tier) ? <span key={tier} data-tier={tier} style={{ flexGrow: mixOf(row, tier) }} /> : null,
         )}
       </span>
     </span>
@@ -71,7 +75,8 @@ function AnswerDetail({
   const verdict = verdictOf(row)
   const auto = row.hits.some((hit) => hit.landed !== undefined)
   const fixes = auto ? deepFixes(row) : 0
-  const groups = TIERS.flatMap((tier) => {
+  // Read top to bottom like a dive: plankton near the surface, the gem on the trench floor.
+  const groups = DIVE_ORDER.flatMap((tier) => {
     const hits = row.hits.filter((hit) => hit.tier === tier)
     return hits.length ? [{ tier, hits }] : []
   })
@@ -84,7 +89,7 @@ function AnswerDetail({
         {auto
           ? `It counts on ${row.questions} questions in all and averages ${Math.round(row.average)} points. Type it as written: 4+ letters is what lets the game fix it.`
           : null}
-        {auto ? null : `Average ${Math.round(row.average)} points.`}{auto ? null : <> Rare or deeper on {pct(deepShare(row))} of its {row.questions}{' '}
+        {auto ? null : `Average ${Math.round(row.average)} points, about ${(Math.round(row.average) * 10).toLocaleString('en-US')} m down.`}{auto ? null : <> Rare or deeper on {pct(deepShare(row))} of its {row.questions}{' '}
         {topicName ? `${topicName} ` : ''}questions{row.gems ? `, and the gem ${row.gems === 1 ? 'once' : `${row.gems} times`}` : ''}.</>}
       </p>
       <div className="strat-copy">
@@ -92,10 +97,12 @@ function AnswerDetail({
       </div>
       {groups.map((group) => (
         <section key={group.tier} className="strat-tier">
-          <h3 className="tier-kicker" data-tier={group.tier}>
-            <Sprite tier={group.tier} size={28} />
-            {TIER_META[group.tier].label} · {TIER_META[group.tier].score}
-            {group.hits.length > 1 ? <small>{group.hits.length} questions</small> : null}
+          <h3 className="strat-tierline" data-tier={group.tier}>
+            <span className="strat-tierline-tag">
+              <Sprite tier={group.tier} size={20} />
+              {TIER_META[group.tier].label} · {TIER_META[group.tier].score}
+              {group.hits.length > 1 ? <small>{group.hits.length}</small> : null}
+            </span>
           </h3>
           <ul className="strat-questions">
             {group.hits.map((hit) => (
@@ -201,9 +208,10 @@ function AnswerList({
 
 function Legend() {
   return (
-    <ul className="strat-legend" aria-label="Tier colors">
-      {TIERS.map((tier) => (
+    <ul className="strat-legend" aria-label="Tier colors, surface to trench">
+      {DIVE_ORDER.map((tier) => (
         <li key={tier} data-tier={tier}>
+          <Sprite tier={tier} size={18} />
           {TIER_META[tier].label}
         </li>
       ))}
