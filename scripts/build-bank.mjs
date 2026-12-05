@@ -234,6 +234,11 @@ async function main() {
         html = await loadPage(date)
         parsed = parseDive(html, date)
       }
+      // The source posts a placeholder (gems only, "full answer list and tiers are
+      // still pending") before the sheet is ready. Treat it like a 404 and retry later.
+      if (parsed.prompts.length === 0 && /still pending|class="pending-note"/.test(html)) {
+        throw new NotPublished(`${date} answer sheet still pending`)
+      }
       if (parsed.prompts.length !== 7) {
         throw new Error(`${date} parsed ${parsed.prompts.length} prompts`)
       }
