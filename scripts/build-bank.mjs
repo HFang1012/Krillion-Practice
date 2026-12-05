@@ -103,6 +103,7 @@ function parseDive(html, date) {
       warnings.push(`${date} skipped a block (slot=${slot || 'missing'})`)
       continue
     }
+    const truncated = Number.isFinite(declared) && declared > parsed
     if (Number.isFinite(declared) && declared !== parsed) {
       warnings.push(`${date} ${slot} declared ${declared} parsed ${parsed}`)
     }
@@ -123,6 +124,7 @@ function parseDive(html, date) {
       count,
       gems: tiers.krillion,
       tiers: compact,
+      ...(truncated ? { truncated: true } : {}),
     })
   }
 
@@ -233,6 +235,111 @@ async function parsePending(html, date) {
   return { dive, prompts, warnings: [], provisional: kind }
 }
 
+/*
+ * Second source: krillionanswer.today keeps every dive's full tiered answer list
+ * at /answers/<dive>/<slot>.json, with the prompt text on its dive page. Its
+ * tiers agree with krilliongame.com wherever both have an answer. It is used
+ * where krilliongame.com falls short: answer lists cut off at the page's size
+ * cap, and days whose official sheet krilliongame.com has not posted yet.
+ */
+const SECOND = 'https://krillionanswer.today'
+const FIRST_DIVE_DATE = '2026-07-16'
+
+function diveOfDate(date) {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${FIRST_DIVE_DATE}T00:00:00Z`)) / 86400000) + 1
+}
+
+async function fetchSecondList(date, dive, slot) {
+  const file = path.join(CACHE, `second-${dive}-${slot}.json`)
+  let raw
+  if (!refresh && !isRecent(date) && fs.existsSync(file)) raw = fs.readFileSync(file, 'utf8')
+  else {
+    raw = await fetchText(`${SECOND}/answers/${dive}/${slot}.json`)
+    fs.mkdirSync(CACHE, { recursive: true })
+    fs.writeFileSync(file, raw)
+  }
+  const list = JSON.parse(raw)
+  if (!Array.isArray(list) || !list.length) throw new Error(`second source ${dive}/${slot} is empty`)
+  const tiers = { krillion: [], deepcut: [], rare: [], schooler: [], tooclever: [], plankton: [] }
+  for (const entry of list) {
+    const answer = typeof entry?.answer === 'string' ? entry.answer.trim() : ''
+    const tier = SCORE_TIER.get(entry?.score) ?? (entry?.tier in tiers ? entry.tier : null)
+    if (answer && tier) tiers[tier].push(answer)
+  }
+  return tiers
+}
+
+function compactTiers(tiers) {
+  const compact = Object.fromEntries(Object.entries(tiers).filter(([, list]) => list.length))
+  const count = Object.values(compact).reduce((sum, list) => sum + list.length, 0)
+  return { compact, count }
+}
+
+/** Replace a cut-off answer list with the second source's full one, keeping any answer only we have. */
+async function fillTruncated(parsed, date) {
+  for (const prompt of parsed.prompts) {
+    if (!prompt.truncated) continue
+    try {
+      const full = await fetchSecondList(date, parsed.dive, prompt.slot)
+      if (prompt.gems[0] && gemKey(full.krillion[0] ?? '') !== gemKey(prompt.gems[0])) {
+        parsed.warnings.push(`${date} ${prompt.slot} second source gem "${full.krillion[0]}" ≠ "${prompt.gems[0]}", not filled`)
+        continue
+      }
+      const seen = new Set(Object.values(full).flat())
+      let kept = 0
+      for (const [tier, list] of Object.entries(prompt.tiers)) {
+        for (const answer of list) {
+          if (seen.has(answer)) continue
+          full[tier].push(answer)
+          kept += 1
+        }
+      }
+      const { compact, count } = compactTiers(full)
+      parsed.warnings.push(`${date} ${prompt.slot} cut off at ${prompt.count}, filled to ${count} from the second source (${kept} only here)`)
+      prompt.tiers = compact
+      prompt.count = count
+      prompt.gems = full.krillion
+      delete prompt.truncated
+    } catch (error) {
+      parsed.warnings.push(`${date} ${prompt.slot} cut off; second source failed: ${error.message}`)
+    }
+  }
+  return parsed
+}
+
+/** A whole day from the second source, or null when it does not have it yet. */
+async function parseSecond(date, dive) {
+  let html
+  try {
+    html = await fetchText(`${SECOND}/krillion-answers-archive/krillion-dive-${dive}/`)
+  } catch (error) {
+    if (error instanceof NotPublished) return null
+    throw error
+  }
+  // The page data is a JSON string inside a script, so quotes arrive escaped.
+  if (!html.includes(`\\"date\\":\\"${date}\\"`)) return null
+  const slots = [...html.matchAll(/\\"id\\":\\"(p\d)\\",\\"text\\":\\"(.*?)\\",\\"category/g)].map((m) => ({
+    slot: m[1],
+    // Escaped twice: once as a JS string in the page, once as JSON inside that.
+    text: decode(JSON.parse(`"${JSON.parse(`"${m[2]}"`)}"`)),
+  }))
+  const unique = [...new Map(slots.map((s) => [s.slot, s])).values()]
+  if (unique.length !== 7 || unique.some((s) => !s.text)) return null
+  const prompts = []
+  for (const { slot, text } of unique) {
+    let tiers
+    try {
+      tiers = await fetchSecondList(date, dive, slot)
+    } catch (error) {
+      if (error instanceof NotPublished) return null
+      throw error
+    }
+    const { compact, count } = compactTiers(tiers)
+    prompts.push({ id: `${date}-${slot}`, date, dive, slot, text, count, gems: tiers.krillion, tiers: compact })
+  }
+  return { dive, prompts, warnings: [], second: true }
+}
+
 function extractDates(html) {
   const raw = html.match(/id="krilling-practice-data">([\s\S]*?)<\/script>/)?.[1]
   if (!raw) return []
@@ -327,25 +434,45 @@ async function main() {
   const failures = []
   const unpublished = []
   const provisional = []
+  const fromSecond = []
 
   await mapPool(dates, 3, async (date, index) => {
     const started = Date.now()
     try {
-      let html = await loadPage(date)
-      let parsed = parseDive(html, date)
-      if (parsed.prompts.length !== 7) {
-        const file = path.join(CACHE, `${date}.html`)
-        fs.rmSync(file, { force: true })
+      let html = ''
+      let parsed = { dive: 0, prompts: [], warnings: [] }
+      try {
         html = await loadPage(date)
         parsed = parseDive(html, date)
+        if (parsed.prompts.length !== 7) {
+          const file = path.join(CACHE, `${date}.html`)
+          fs.rmSync(file, { force: true })
+          html = await loadPage(date)
+          parsed = parseDive(html, date)
+        }
+      } catch (error) {
+        if (!(error instanceof NotPublished)) throw error
       }
-      // The source posts a placeholder (gems only, "full answer list and tiers are
-      // still pending") before the sheet is ready. Treat it like a 404 and retry later.
-      // Until then, build a provisional sheet from what it does post.
-      if (parsed.prompts.length === 0 && /still pending|tiers: pending|class="pending-note"/i.test(html)) {
-        parsed = await parsePending(html, date)
+      const pending = !html || (parsed.prompts.length === 0 && /still pending|tiers: pending|class="pending-note"/i.test(html))
+      if (parsed.prompts.length === 7) {
+        await fillTruncated(parsed, date)
+      } else if (pending) {
+        // No official sheet here yet (a 404, or a placeholder without tiers).
+        // Take the day from the second source; failing that, estimate from what
+        // the placeholder shows (see parsePending); failing that, retry later.
+        const dive = Number(html.match(/Dive #(\d+)/)?.[1] ?? 0) || diveOfDate(date)
+        parsed = (await parseSecond(date, dive)) ?? (html ? await parsePending(html, date) : null)
         if (!parsed) throw new NotPublished(`${date} answer sheet still pending`)
-        provisional.push(`${date} (${parsed.provisional})`)
+        if (parsed.second && html) {
+          // Keep krilliongame.com's wording where its placeholder shows the prompt.
+          for (const m of html.matchAll(/<li id="prompt-(p\d+)">([\s\S]*?)<details/g)) {
+            const prompt = parsed.prompts.find((p) => p.slot === m[1])
+            const text = decode(m[2])
+            if (prompt && text) prompt.text = text
+          }
+        }
+        if (parsed.second) fromSecond.push(date)
+        else provisional.push(`${date} (${parsed.provisional})`)
       }
       if (parsed.prompts.length !== 7) {
         throw new Error(`${date} parsed ${parsed.prompts.length} prompts`)
@@ -383,7 +510,7 @@ async function main() {
     .filter(Boolean)
     .flatMap((parsed) => parsed.prompts)
     .sort((a, b) => b.date.localeCompare(a.date) || a.slot.localeCompare(b.slot))
-    .map(({ tiers: _tiers, ...meta }) => meta)
+    .map(({ tiers: _tiers, truncated: _truncated, ...meta }) => meta)
 
   const index = {
     builtAt: new Date().toISOString(),
@@ -403,6 +530,9 @@ async function main() {
     console.log(`Check gem: ${known.id} → ${known.gems.join(', ') || '(none)'}`)
   }
 
+  if (fromSecond.length) {
+    console.log(`Taken from the second source (not on krilliongame.com yet): ${fromSecond.sort().join(', ')}`)
+  }
   if (provisional.length) {
     console.warn(`Provisional (official tiers pending): ${provisional.sort().join(', ')}`)
   }
