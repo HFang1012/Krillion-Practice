@@ -1,12 +1,59 @@
+import { useState } from 'react'
 import type { BankIndex } from '../types'
 import { publicUrl } from '../lib/publicUrl'
 
+/** Splash lines for the home title. One is picked per visit. */
+const SPLASHES = [
+  'Now with more krill!',
+  'Dive deeper!',
+  'Plankton is still points!',
+  '100% ocean-grade!',
+  'Mind the anglerfish!',
+  'Spell it right!',
+  'Trench floor or bust!',
+  'Seven prompts a day!',
+  'No echo? Try again!',
+  'Too clever by half!',
+  'Bring a flashlight!',
+  'Schooler is a valid lifestyle!',
+  'Gem hunting season!',
+  'Fresh from the deep!',
+  'Also try the dictionary!',
+  'Practice makes plankton!',
+  'Hold your breath!',
+  'Bubbles not included!',
+  'Rare, but not that rare!',
+]
+
+function pickSplash(index: BankIndex): string {
+  const live = [
+    `${index.promptCount.toLocaleString('en-US')} prompts deep!`,
+    `${index.answerCount.toLocaleString('en-US')} answers!`,
+    `Fresh through ${index.through}!`,
+  ]
+  const pool = [...SPLASHES, ...live]
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
 export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (hash: string) => void }) {
+  const [splash, setSplash] = useState(() => pickSplash(index))
   return (
     <div className="home">
       <img className="sprite krill bob hero-krill" src={publicUrl('art/krillion.png')} alt="" width={120} height={120} />
       <p className="eyebrow">KRILLION</p>
-      <h1>the practice dive</h1>
+      <div className="title-wrap">
+        <h1>the practice dive</h1>
+        <button
+          type="button"
+          className="splash"
+          title="Another one"
+          onClick={() => setSplash(pickSplash(index))}
+          // Long lines shrink, as in the game this nods to.
+          style={{ fontSize: `${Math.max(14, Math.min(22, 440 / splash.length))}px` }}
+        >
+          {splash}
+        </button>
+      </div>
       <p className="tagline">one in a krillion.</p>
       <aside className="fair-play" role="note">
         <p className="fair-play-title">⚠ Play fair</p>
