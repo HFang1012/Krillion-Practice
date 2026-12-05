@@ -33,11 +33,13 @@ export function usePrompt(
       if (!meta) {
         const avoid = new Set(seen.current)
         if (currentId.current) avoid.add(currentId.current)
-        let pool = index.prompts.filter((prompt) => !avoid.has(prompt.id))
+        // A gems-only sheet would call nearly every answer "No echo"; open it only by link.
+        const playable = index.prompts.filter((prompt) => prompt.provisional !== 'gems')
+        let pool = playable.filter((prompt) => !avoid.has(prompt.id))
         if (!pool.length) {
           seen.current.clear()
-          pool = index.prompts.filter((prompt) => prompt.id !== currentId.current)
-          if (!pool.length) pool = index.prompts
+          pool = playable.filter((prompt) => prompt.id !== currentId.current)
+          if (!pool.length) pool = playable
         }
         const logged = loggedIdsRef?.current
         if (logged && logged.size) {

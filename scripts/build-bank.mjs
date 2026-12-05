@@ -129,6 +129,110 @@ function parseDive(html, date) {
   return { dive, prompts, warnings }
 }
 
+/*
+ * Provisional sheets. Since dive #139 (2026-12-01) the source posts a page before
+ * the official tiers: either the seven 100-point answers only, or every accepted
+ * answer with how many players picked it (/data/player-selections-<date>.json).
+ * Tiers are curated by the game, not derived from picks, so these are estimates:
+ * answers are ranked by picks and cut into tiers at the shares the official
+ * sheets used through November (about 0.5% plankton, 2% schooler, 11% rare, the
+ * rest deep cut). The gem is the one known 100. Once the official sheet appears
+ * the normal parser takes over and the estimate is replaced.
+ */
+const SELECTIONS = 'https://krilliongame.com/data/player-selections'
+const GEM_ARCHIVE = 'https://dailykrillionanswers.com/archive/'
+const ESTIMATE_CUTS = [
+  [0.005, 'plankton'],
+  [0.025, 'schooler'],
+  [0.135, 'rare'],
+]
+
+function gemKey(value) {
+  return value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
+function pageLines(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '')
+    .split(/<[^>]+>/)
+    .map(decode)
+    .filter(Boolean)
+}
+
+/** Gems by dive number from a second archive, for pages that list picks but not the gem. */
+let gemArchive = null
+function loadGemArchive() {
+  gemArchive ??= fetchText(GEM_ARCHIVE)
+    .then((html) => {
+      const lines = pageLines(html)
+      const byDive = new Map()
+      lines.forEach((line, i) => {
+        const dive = Number(line.match(/^Dive #(\d+)$/)?.[1] ?? 0)
+        const count = Number(lines[i + 1]?.match(/^· (\d+) prompts$/)?.[1] ?? 0)
+        if (dive && count && !byDive.has(dive)) byDive.set(dive, lines.slice(i + 2, i + 2 + count))
+      })
+      return byDive
+    })
+    .catch((error) => {
+      console.warn(`  ! gem archive unavailable: ${error.message}`)
+      return new Map()
+    })
+  return gemArchive
+}
+
+function estimateTiers(picks) {
+  const sorted = [...picks].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const tiers = { plankton: [], schooler: [], rare: [], deepcut: [] }
+  let start = 0
+  for (const [share, tier] of ESTIMATE_CUTS) {
+    const end = Math.max(start + 1, Math.round(share * sorted.length))
+    for (const [answer] of sorted.slice(start, end)) tiers[tier].push(answer)
+    start = Math.max(start, end)
+  }
+  for (const [answer] of sorted.slice(start)) tiers.deepcut.push(answer)
+  return tiers
+}
+
+async function parsePending(html, date) {
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? ''
+  const dive = Number(title.match(/Dive #(\d+)/)?.[1] ?? 0)
+  const slots = [...html.matchAll(/<li id="prompt-(p\d+)">([\s\S]*?)<details([^>]*)>([\s\S]*?)<\/details>/g)].map((m) => ({
+    slot: m[1],
+    text: decode(m[2]),
+    gem: m[3].includes('data-archived-pick') ? decode(m[4].match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? '') : '',
+  }))
+  if (slots.length !== 7 || slots.some((s) => !s.text)) return null
+
+  let picks = null
+  try {
+    picks = JSON.parse(await fetchText(`${SELECTIONS}-${date}.json`)).prompts ?? null
+  } catch (error) {
+    if (!(error instanceof NotPublished)) throw error
+  }
+  if (!picks && slots.every((s) => !s.gem)) return null
+
+  // Pages with picks do not show the gem: take it from the second archive and
+  // pin it to the prompt whose answer list contains it.
+  if (picks && slots.some((s) => !s.gem)) {
+    const gems = (await loadGemArchive()).get(dive) ?? []
+    for (const gem of gems) {
+      const key = gemKey(gem)
+      const owner = slots.find((s) => !s.gem && (picks[s.slot] ?? []).some(([answer]) => gemKey(answer) === key))
+      if (owner) owner.gem = (picks[owner.slot] ?? []).find(([answer]) => gemKey(answer) === key)[0]
+    }
+  }
+
+  const kind = picks ? 'estimated' : 'gems'
+  const prompts = slots.map(({ slot, text, gem }) => {
+    const list = (picks?.[slot] ?? []).filter(([answer]) => answer && gemKey(answer) !== gemKey(gem))
+    const tiers = { krillion: gem ? [gem] : [], ...estimateTiers(list) }
+    const compact = Object.fromEntries(Object.entries(tiers).filter(([, l]) => l.length))
+    const count = Object.values(compact).reduce((sum, l) => sum + l.length, 0)
+    return { id: `${date}-${slot}`, date, dive, slot, text, count, gems: tiers.krillion, tiers: compact, provisional: kind }
+  })
+  return { dive, prompts, warnings: [], provisional: kind }
+}
+
 function extractDates(html) {
   const raw = html.match(/id="krilling-practice-data">([\s\S]*?)<\/script>/)?.[1]
   if (!raw) return []
@@ -222,6 +326,7 @@ async function main() {
   const results = new Array(dates.length)
   const failures = []
   const unpublished = []
+  const provisional = []
 
   await mapPool(dates, 3, async (date, index) => {
     const started = Date.now()
@@ -236,8 +341,11 @@ async function main() {
       }
       // The source posts a placeholder (gems only, "full answer list and tiers are
       // still pending") before the sheet is ready. Treat it like a 404 and retry later.
-      if (parsed.prompts.length === 0 && /still pending|class="pending-note"/.test(html)) {
-        throw new NotPublished(`${date} answer sheet still pending`)
+      // Until then, build a provisional sheet from what it does post.
+      if (parsed.prompts.length === 0 && /still pending|tiers: pending|class="pending-note"/i.test(html)) {
+        parsed = await parsePending(html, date)
+        if (!parsed) throw new NotPublished(`${date} answer sheet still pending`)
+        provisional.push(`${date} (${parsed.provisional})`)
       }
       if (parsed.prompts.length !== 7) {
         throw new Error(`${date} parsed ${parsed.prompts.length} prompts`)
@@ -251,6 +359,7 @@ async function main() {
             dive: prompt.dive,
             text: prompt.text,
             tiers: prompt.tiers,
+            ...(prompt.provisional ? { provisional: prompt.provisional } : {}),
           }),
         )
       }
@@ -280,6 +389,8 @@ async function main() {
     builtAt: new Date().toISOString(),
     source: `${ORIGIN}/`,
     through: prompts.reduce((latest, prompt) => (prompt.date > latest ? prompt.date : latest), ''),
+    /** Last day with official tiers. Later days are provisional (see parsePending). */
+    officialThrough: prompts.reduce((latest, prompt) => (!prompt.provisional && prompt.date > latest ? prompt.date : latest), ''),
     promptCount: prompts.length,
     answerCount: prompts.reduce((sum, prompt) => sum + prompt.count, 0),
     prompts,
@@ -292,6 +403,9 @@ async function main() {
     console.log(`Check gem: ${known.id} → ${known.gems.join(', ') || '(none)'}`)
   }
 
+  if (provisional.length) {
+    console.warn(`Provisional (official tiers pending): ${provisional.sort().join(', ')}`)
+  }
   if (unpublished.length) {
     console.warn(`Not published at the source yet: ${unpublished.join(', ')}`)
   }

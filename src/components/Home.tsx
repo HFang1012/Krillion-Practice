@@ -49,6 +49,9 @@ export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (has
       </div>
       <p className="home-stats">
         {index.promptCount.toLocaleString('en-US')} prompts · {index.answerCount.toLocaleString('en-US')} answers · through {index.through}
+        {index.officialThrough && index.officialThrough < index.through
+          ? ` · official tiers through ${index.officialThrough}, later days provisional`
+          : ''}
       </p>
       <footer className="fine-print">
         <p>Unofficial practice. Not affiliated with krillion.io.</p>

@@ -38,6 +38,8 @@ const CATEGORY_TRAPS = 12
 const SKIP_HEADS = new Set(['word', 'feature', 'term', 'thing', 'character'])
 
 const index = JSON.parse(fs.readFileSync(path.join(BANK, 'index.json'), 'utf8'))
+// Provisional sheets carry estimated tiers; Strategy only counts official ones.
+index.prompts = index.prompts.filter((meta) => !meta.provisional)
 const questions = index.prompts.map((meta) => [meta.id, meta.text, meta.dive, meta.date, topicOf(meta.text)])
 
 /** key -> { spellings: Map<string, number>, hits: Map<qIndex, tierIndex> } */
@@ -148,7 +150,7 @@ const autocorrects = findAutocorrects(sheets, AUTOCORRECTS).map(({ typed, hits }
 
 fs.writeFileSync(
   OUT,
-  JSON.stringify({ builtAt: index.builtAt, through: index.through, minQuestions: MIN_QUESTIONS, topics: TOPICS, q: questions, a: main, cat: playbooks, ac: autocorrects, acw: landedWords }),
+  JSON.stringify({ builtAt: index.builtAt, through: index.officialThrough || index.through, minQuestions: MIN_QUESTIONS, topics: TOPICS, q: questions, a: main, cat: playbooks, ac: autocorrects, acw: landedWords }),
 )
 const kb = Math.round(fs.statSync(OUT).size / 1024)
 console.log(`Wrote strategy: ${main.length.toLocaleString('en-US')} recurring answers, ${playbooks.length} category playbooks, ${autocorrects.length} autocorrects, ${kb} KB`)

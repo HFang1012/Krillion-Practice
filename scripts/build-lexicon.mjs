@@ -9,7 +9,8 @@ const BANK = path.join(ROOT, 'public', 'bank')
 const OUT = path.join(BANK, 'lexicon')
 
 const index = JSON.parse(fs.readFileSync(path.join(BANK, 'index.json'), 'utf8'))
-const sheets = index.prompts.map((meta) => {
+// Provisional sheets carry estimated tiers; keep them out of the category lists.
+const sheets = index.prompts.filter((meta) => !meta.provisional).map((meta) => {
   const shard = JSON.parse(fs.readFileSync(path.join(BANK, 'prompts', `${meta.id}.json`), 'utf8'))
   return { id: meta.id, text: meta.text, tiers: shard.tiers }
 })

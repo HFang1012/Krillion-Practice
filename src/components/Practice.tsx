@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Attempt, BankIndex, QuestionRecord } from '../types'
 import { usePrompt } from '../hooks/usePrompt'
 import { prepare, rate } from '../lib/score'
-import { formatAccuracy, formatMeters, NO_ECHO, TIER_META } from '../lib/tiers'
+import { formatAccuracy, formatMeters, NO_ECHO, PROVISIONAL_NOTE, TIER_META } from '../lib/tiers'
 import { Descending } from './Descending'
 import { LogPanel } from './LogPanel'
 import { Sprite } from './Sprite'
@@ -116,6 +116,7 @@ export function Practice({
               <h1 className="prompt" id="practice-prompt">
                 {meta.text}
               </h1>
+              {meta.provisional ? <p className="provisional-note">{PROVISIONAL_NOTE[meta.provisional]}</p> : null}
 
               {attempts.length ? (
                 <div className="question-stats">

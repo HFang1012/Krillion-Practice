@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BankIndex, PromptMeta, Shard } from '../types'
 import { TIERS } from '../types'
 import { loadShard } from '../lib/bank'
-import { TIER_META } from '../lib/tiers'
+import { PROVISIONAL_NOTE, TIER_META } from '../lib/tiers'
 import { TopBar } from './TopBar'
 import { CopyChip } from './CopyChip'
 
@@ -19,6 +19,7 @@ function AnswerSheet({ meta, shard }: { meta: PromptMeta; shard: Shard }) {
       <p className="dive-label">
         Dive #{meta.dive} · {meta.date} · {meta.count.toLocaleString('en-US')} answers
       </p>
+      {meta.provisional ? <p className="provisional-note">{PROVISIONAL_NOTE[meta.provisional]}</p> : null}
       <p className="dictionary-note dict-copy-hint">Click any answer to copy it.</p>
       {groups.map((group) => (
         <section key={group.tier} className="dict-tier">
@@ -151,6 +152,7 @@ export function Dictionary({
                       <span className="dict-text">{prompt.text}</span>
                       <span className="dict-meta">
                         Dive #{prompt.dive} · {prompt.date}
+                        {prompt.provisional ? ' · provisional' : ''}
                       </span>
                     </button>
                   </li>

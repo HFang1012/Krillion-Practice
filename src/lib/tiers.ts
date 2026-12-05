@@ -1,4 +1,4 @@
-import type { Tier } from '../types'
+import type { Provisional, Tier } from '../types'
 import { TIERS } from '../types'
 import { publicUrl } from './publicUrl'
 
@@ -50,6 +50,11 @@ export const NO_ECHO = {
   label: 'No echo',
   score: 0,
   line: 'No echo. Not on this sheet.',
+}
+
+export const PROVISIONAL_NOTE: Record<Provisional, string> = {
+  estimated: 'Provisional: official tiers are not out yet. The gem is real; other tiers are estimated from how often players picked each answer.',
+  gems: 'Provisional: only the 100-point answer is out so far. Anything else reads as No echo until the full sheet lands.',
 }
 
 export function depthMeters(points: number): number {

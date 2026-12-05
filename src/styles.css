@@ -1037,3 +1037,12 @@ h1 {
   .strat-questions { padding-left: 0; }
   .strat-detail { padding-inline: 10px; }
 }
+
+.provisional-note {
+  margin: -6px 0 14px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--muted);
+  color: var(--muted);
+  font-size: 17px;
+  max-width: 62ch;
+}

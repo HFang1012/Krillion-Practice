@@ -10,12 +10,22 @@ export type PromptMeta = {
   text: string
   count: number
   gems: string[]
+  /**
+   * Set while the source's official tiers are pending. 'estimated': every
+   * accepted answer, tiers estimated from how often players picked it.
+   * 'gems': only the 100-point answer is known.
+   */
+  provisional?: Provisional
 }
+
+export type Provisional = 'estimated' | 'gems'
 
 export type BankIndex = {
   builtAt: string
   source: string
   through: string
+  /** Last day with official tiers; later days are provisional. */
+  officialThrough?: string
   promptCount: number
   answerCount: number
   prompts: PromptMeta[]
@@ -27,6 +37,7 @@ export type Shard = {
   dive: number
   text: string
   tiers: Partial<Record<Tier, string[]>>
+  provisional?: Provisional
 }
 
 export type Attempt = {
