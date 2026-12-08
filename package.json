@@ -7,9 +7,10 @@
     "build": "tsc --noEmit && vite build",
     "build:fallback": "tsc --noEmit && VITE_PAGES_FALLBACK=1 BASE_PATH=/Krillion-Practice/public/ vite build && rm -rf public/assets && mkdir -p public/assets && cp page-fallback/assets/* public/assets/",
     "preview": "vite preview",
-    "bank": "node scripts/build-bank.mjs && node scripts/build-lexicon.mjs && node scripts/build-strategy.mjs",
+    "bank": "node scripts/build-bank.mjs && node scripts/build-party.mjs && node scripts/build-lexicon.mjs && node scripts/build-strategy.mjs",
     "strategy": "node scripts/build-strategy.mjs",
     "lexicon": "node scripts/build-lexicon.mjs",
+    "party": "node scripts/build-party.mjs",
     "test:solver": "node scripts/test/eval-solver.mjs"
   },
   "dependencies": {

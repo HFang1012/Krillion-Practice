@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TIERS, type Tier } from '../types'
 import { fold } from '../lib/rules'
-import { TIER_META } from '../lib/tiers'
+import { TIER_META, sourceLabel } from '../lib/tiers'
 import { deepFixes, deepShare, loadStrategy, verdictOf, withinTopic, type AnswerRow, type Strategy as StrategyData } from '../lib/strategy'
 import { CopyChip } from './CopyChip'
 import { Descending } from './Descending'
@@ -115,7 +115,7 @@ function AnswerDetail({
                     ) : null}
                   </span>
                   <small>
-                    Dive #{hit.dive} · {hit.date}
+                    {sourceLabel(hit.dive, hit.date)}
                   </small>
                 </button>
               </li>

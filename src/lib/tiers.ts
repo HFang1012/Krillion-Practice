@@ -55,6 +55,12 @@ export const NO_ECHO = {
 export const PROVISIONAL_NOTE: Record<Provisional, string> = {
   estimated: 'Provisional: official tiers are not out yet. The gem is real; other tiers are estimated from how often players picked each answer.',
   gems: 'Provisional: only the 100-point answer is out so far. Anything else reads as No echo until the full sheet lands.',
+  party: 'From Puffer Party, not a daily dive. Every answer here fits the question; the tiers are estimates.',
+}
+
+/** Where a sheet came from: a dated daily dive, or Puffer Party (dive 0). */
+export function sourceLabel(dive: number, date: string): string {
+  return dive ? `Dive #${dive} · ${date}` : 'Puffer Party'
 }
 
 export function depthMeters(points: number): number {

@@ -18,7 +18,7 @@ export type PromptMeta = {
   provisional?: Provisional
 }
 
-export type Provisional = 'estimated' | 'gems'
+export type Provisional = 'estimated' | 'gems' | 'party'
 
 export type BankIndex = {
   builtAt: string

@@ -64,7 +64,7 @@ export function LogPanel({
                     <span className="log-text">
                       <strong>{record.text}</strong>
                       <small>
-                        Dive #{record.dive} · {formatAccuracy(record.accuracy)} · {record.total} pts
+                        {record.dive ? `Dive #${record.dive}` : "Puffer Party"} · {formatAccuracy(record.accuracy)} · {record.total} pts
                       </small>
                     </span>
                   </summary>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BankIndex, PromptMeta, Shard } from '../types'
 import { TIERS } from '../types'
 import { loadShard } from '../lib/bank'
-import { PROVISIONAL_NOTE, TIER_META } from '../lib/tiers'
+import { PROVISIONAL_NOTE, TIER_META, sourceLabel } from '../lib/tiers'
 import { TopBar } from './TopBar'
 import { CopyChip } from './CopyChip'
 
@@ -17,7 +17,7 @@ function AnswerSheet({ meta, shard }: { meta: PromptMeta; shard: Shard }) {
   return (
     <section className="dict-sheet" aria-label={meta.text}>
       <p className="dive-label">
-        Dive #{meta.dive} · {meta.date} · {meta.count.toLocaleString('en-US')} answers
+        {sourceLabel(meta.dive, meta.date)} · {meta.count.toLocaleString('en-US')} answers
       </p>
       {meta.provisional ? <p className="provisional-note">{PROVISIONAL_NOTE[meta.provisional]}</p> : null}
       <p className="dictionary-note dict-copy-hint">Click any answer to copy it.</p>
@@ -124,7 +124,7 @@ export function Dictionary({
             >
               <span className="dict-text">{selected.text}</span>
               <span className="dict-meta">
-                Dive #{selected.dive} · {selected.date} · click to close
+                {sourceLabel(selected.dive, selected.date)} · click to close
               </span>
             </button>
             {error ? <p className="error">{error}</p> : null}
@@ -151,8 +151,8 @@ export function Dictionary({
                     >
                       <span className="dict-text">{prompt.text}</span>
                       <span className="dict-meta">
-                        Dive #{prompt.dive} · {prompt.date}
-                        {prompt.provisional ? ' · provisional' : ''}
+                        {sourceLabel(prompt.dive, prompt.date)}
+                        {prompt.provisional && prompt.provisional !== 'party' ? ' · provisional' : ''}
                       </span>
                     </button>
                   </li>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Attempt, BankIndex, QuestionRecord } from '../types'
 import { usePrompt } from '../hooks/usePrompt'
 import { prepare, rate } from '../lib/score'
-import { formatAccuracy, formatMeters, NO_ECHO, PROVISIONAL_NOTE, TIER_META } from '../lib/tiers'
+import { formatAccuracy, formatMeters, NO_ECHO, PROVISIONAL_NOTE, TIER_META, sourceLabel } from '../lib/tiers'
 import { Descending } from './Descending'
 import { LogPanel } from './LogPanel'
 import { Sprite } from './Sprite'
@@ -111,7 +111,7 @@ export function Practice({
           ) : (
             <>
               <p className="dive-label">
-                Dive #{meta.dive} · {meta.date} · {meta.count.toLocaleString('en-US')} answers
+                {sourceLabel(meta.dive, meta.date)} · {meta.count.toLocaleString('en-US')} answers
               </p>
               <h1 className="prompt" id="practice-prompt">
                 {meta.text}

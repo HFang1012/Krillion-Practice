@@ -19,7 +19,7 @@ import {
 import { parseRules, passes, type Rule } from '../lib/rules'
 import { fold, solve, type LexRow } from '../lib/solver'
 import { publicUrl } from '../lib/publicUrl'
-import { TIER_META } from '../lib/tiers'
+import { TIER_META, sourceLabel } from '../lib/tiers'
 import { CopyChip } from './CopyChip'
 
 /** A dictionary hit this close is the same question. */
@@ -380,7 +380,7 @@ export function AskKrill({ index }: { index: BankIndex }) {
             {bank ? (
               <>
                 <p className="ask-note">
-                  In the dictionary · Dive #{bank.meta.dive} · {bank.meta.date}
+                  In the dictionary · {sourceLabel(bank.meta.dive, bank.meta.date)}
                 </p>
                 <p className="ask-q">{bank.meta.text}</p>
                 {bank.groups.map((group) => (

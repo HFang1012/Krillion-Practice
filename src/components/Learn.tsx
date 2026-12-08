@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { BankIndex, Tier } from '../types'
 import { usePrompt } from '../hooks/usePrompt'
-import { TIER_META } from '../lib/tiers'
+import { TIER_META, sourceLabel } from '../lib/tiers'
 import { Descending } from './Descending'
 import { Sprite } from './Sprite'
 import { TopBar } from './TopBar'
@@ -100,7 +100,7 @@ export function Learn({
         ) : (
           <>
             <p className="dive-label">
-              Dive #{meta.dive} · {meta.date} · {meta.count.toLocaleString('en-US')} answers
+              {sourceLabel(meta.dive, meta.date)} · {meta.count.toLocaleString('en-US')} answers
             </p>
             <h1 className="prompt" id="learn-prompt">
               {meta.text}
