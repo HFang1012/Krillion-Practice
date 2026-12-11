@@ -4,7 +4,6 @@ import { loadShard } from '../lib/bank'
 import { copyText } from '../lib/copy'
 import {
   BEARINGS,
-  COUNTDOWN_SECONDS,
   MAX_SCORE,
   ROUNDS,
   ROUND_SECONDS,
@@ -24,7 +23,7 @@ import { Sprite } from './Sprite'
 
 type Leg = { meta: PromptMeta; shard: Shard; prepared: Prepared }
 
-type Phase = 'loading' | 'surface' | 'countdown' | 'clock' | 'sinking' | 'result' | 'done'
+type Phase = 'loading' | 'surface' | 'clock' | 'sinking' | 'result' | 'done'
 
 /** How long the answer takes to sink to its tier line before the result card. */
 const SINK_MS = 1700
@@ -178,7 +177,6 @@ export function Practice({
   const [notice, setNotice] = useState<{ text: string; key: number } | null>(null)
   const [correction, setCorrection] = useState<{ from: string; to: string } | null>(null)
   const [left, setLeft] = useState(ROUND_SECONDS)
-  const [count, setCount] = useState(COUNTDOWN_SECONDS)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle')
   const [corrections, setCorrections] = useState(loadCorrections)
   const [logOpen, setLogOpen] = useState(false)
@@ -221,14 +219,23 @@ export function Practice({
   )
 
   // A #/practice/<id> link puts that prompt first in the next dive.
+  // Clearing the link from the address bar sets forcedId back to null; that must not
+  // start a second dive and throw away the one built around the linked prompt.
+  const prevForced = useRef<string | null | undefined>(undefined)
   useEffect(() => {
+    const prev = prevForced.current
+    prevForced.current = forcedId
+    if (!forcedId && prev) return
     void build(forcedId)
     if (forcedId) onClearForce()
-    return () => {
-      buildToken.current += 1
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [build, forcedId])
+  useEffect(
+    () => () => {
+      buildToken.current += 1
+    },
+    [],
+  )
 
   const startRound = useCallback(() => {
     landed.current = false
@@ -236,9 +243,10 @@ export function Practice({
     setMisses([])
     setNotice(null)
     setCorrection(null)
+    // No lead-in: the clock starts the moment the prompt shows.
+    deadline.current = Date.now() + ROUND_SECONDS * 1000
     setLeft(ROUND_SECONDS)
-    setCount(COUNTDOWN_SECONDS)
-    setPhase('countdown')
+    setPhase('clock')
   }, [])
 
   const land = useCallback(
@@ -263,24 +271,6 @@ export function Practice({
     }, SINK_MS)
     return () => window.clearTimeout(id)
   }, [phase])
-
-  // "descending · the clock starts in 3"
-  useEffect(() => {
-    if (phase !== 'countdown') return
-    const started = Date.now()
-    const id = window.setInterval(() => {
-      const remaining = COUNTDOWN_SECONDS - Math.floor((Date.now() - started) / 1000)
-      if (remaining > 0) {
-        setCount(remaining)
-        return
-      }
-      window.clearInterval(id)
-      deadline.current = Date.now() + ROUND_SECONDS * 1000
-      setLeft(ROUND_SECONDS)
-      setPhase('clock')
-    }, 100)
-    return () => window.clearInterval(id)
-  }, [phase, step])
 
   // The 25-second clock.
   useEffect(() => {
@@ -453,7 +443,7 @@ export function Practice({
     })
   }
 
-  const inDive = phase === 'countdown' || phase === 'clock' || phase === 'sinking' || phase === 'result'
+  const inDive = phase === 'clock' || phase === 'sinking' || phase === 'result'
 
   let stage
   if (error) {
@@ -679,11 +669,6 @@ export function Practice({
             <p className="provisional-note">{PROVISIONAL_NOTE[leg.meta.provisional]}</p>
           ) : null}
         </div>
-        {phase === 'countdown' ? (
-          <p className="preview-pill">
-            descending · the clock starts in <b>{count}</b>
-          </p>
-        ) : null}
       </section>
     )
   } else {
@@ -733,7 +718,7 @@ export function Practice({
 
       <main className="dive-stage">{stage}</main>
 
-      {phase === 'countdown' || phase === 'clock' ? (
+      {phase === 'clock' ? (
         <div className="dock-wrap">
           {correction ? (
             <div className="correction-pill" role="status">
@@ -765,7 +750,7 @@ export function Practice({
                   }}
                 />
               </svg>
-              <b>{phase === 'countdown' ? ROUND_SECONDS : left}</b>
+              <b>{left}</b>
             </span>
             <label className="sr-only" htmlFor="answer">
               Your answer

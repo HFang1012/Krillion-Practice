@@ -16,8 +16,13 @@ export type Entry = {
 export type Prepared = {
   byNorm: Map<string, Entry>
   buckets: Map<number, Entry[]>
-  /** Last word of a person's name ("hopper" → Jim Hopper), when only one name ends with it. */
+  /**
+   * The end of a proper name: a surname ("hopper" → Jim Hopper) or a team nickname
+   * ("49ers" → San Francisco 49ers, "red sox" → Boston Red Sox). Used only when one answer has it.
+   */
   surnames: Map<string, Entry[]>
+  /** The same short forms, one answer each, so a typo of a nickname is still caught. */
+  shortForms: Map<string, Entry>
 }
 
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz0123456789 '
@@ -95,10 +100,18 @@ export function stripArticle(norm: string): string {
   return norm.replace(/^(?:the|a|an) (?=\S)/, '')
 }
 
-/** Looks like a person: two or three capitalised words ("Jim Hopper", "Steve Harrington"). */
+/**
+ * Looks like a proper name: two to four capitalised words, where a word may also start with
+ * a digit ("Jim Hopper", "San Francisco 49ers", "Philadelphia 76ers", "Boston Red Sox").
+ * "Hot chocolate" is not one, so "chocolate" alone stays a miss, as on krillion.io.
+ */
 function isName(answer: string): boolean {
-  const words = answer.trim().split(/\s+/)
-  return words.length >= 2 && words.length <= 3 && words.every((word) => /^[A-Z][a-zA-Z'.-]+$/.test(word))
+  const words = answer.trim().split(/\s+/).filter((word) => word !== '&')
+  return (
+    words.length >= 2 &&
+    words.length <= 4 &&
+    words.every((word) => /^(?:[A-Z\u00C0-\u00DE][\p{L}'.-]*|[0-9]+[\p{L}]*\.?)$/u.test(word))
+  )
 }
 
 export function prepare(shard: Shard): Prepared {
@@ -128,15 +141,24 @@ export function prepare(shard: Shard): Prepared {
     if (list) list.push(entry)
     else buckets.set(entry.norm.length, [entry])
     if (isName(entry.answer)) {
-      const last = entry.norm.split(' ').pop()!
-      if (last.length >= 4) {
-        const named = surnames.get(last)
+      const words = entry.norm.split(' ')
+      const keys = new Set<string>()
+      const last = words[words.length - 1]
+      if (last.length >= 4 || /\d/.test(last)) keys.add(last)
+      // "Red Sox", "Blue Jays", "Maple Leafs", "Trail Blazers".
+      if (words.length >= 3) keys.add(words.slice(-2).join(' '))
+      for (const key of keys) {
+        const named = surnames.get(key)
         if (named) named.push(entry)
-        else surnames.set(last, [entry])
+        else surnames.set(key, [entry])
       }
     }
   }
-  return { byNorm, buckets, surnames }
+  const shortForms = new Map<string, Entry>()
+  for (const [key, list] of surnames) {
+    if (list.length === 1 && !byNorm.has(key)) shortForms.set(key, list[0])
+  }
+  return { byNorm, buckets, surnames, shortForms }
 }
 
 type Near = { hit: Entry | null; ambiguous: boolean }
@@ -228,6 +250,18 @@ const PHRASE_ALIASES: Record<string, string[]> = {
   philly: ['philadelphia'],
   nola: ['new orleans'],
   'hot coco': ['hot cocoa', 'hot chocolate'],
+  'man u': ['manchester united'],
+  'man utd': ['manchester united'],
+  'man united': ['manchester united'],
+  'man city': ['manchester city'],
+  spurs: ['tottenham hotspur', 'san antonio spurs'],
+  barca: ['barcelona', 'fc barcelona'],
+  'real': ['real madrid'],
+  'atleti': ['atletico madrid'],
+  bayern: ['bayern munich', 'fc bayern munich'],
+  psg: ['paris saint germain'],
+  'inter': ['inter milan'],
+  juve: ['juventus'],
   'hot cocoa': ['hot chocolate'],
 }
 
@@ -250,6 +284,43 @@ const WORD_ALIASES: Record<string, string[]> = {
   jr: ['junior'],
   sr: ['senior'],
   and: ['n'],
+  // City abbreviations on team names.
+  sf: ['san francisco'],
+  la: ['los angeles'],
+  ny: ['new york'],
+  kc: ['kansas city'],
+  gb: ['green bay'],
+  tb: ['tampa bay'],
+  ne: ['new england'],
+  nyc: ['new york'],
+  philly: ['philadelphia'],
+  // Team nicknames.
+  niners: ['49ers'],
+  '49s': ['49ers'],
+  '49er': ['49ers'],
+  sixers: ['76ers'],
+  '76s': ['76ers'],
+  pats: ['patriots'],
+  bucs: ['buccaneers'],
+  jags: ['jaguars'],
+  phins: ['dolphins'],
+  fins: ['dolphins'],
+  cards: ['cardinals'],
+  boys: ['cowboys'],
+  bolts: ['chargers', 'lightning'],
+  skins: ['redskins', 'commanders'],
+  mavs: ['mavericks'],
+  cavs: ['cavaliers'],
+  wolves: ['timberwolves', 'wolverhampton wanderers'],
+  blazers: ['trail blazers'],
+  dbacks: ['diamondbacks'],
+  nats: ['nationals'],
+  halos: ['angels'],
+  habs: ['canadiens'],
+  pens: ['penguins'],
+  canes: ['hurricanes'],
+  sens: ['senators'],
+  avs: ['avalanche'],
   '1': ['one'],
   '2': ['two'],
   '3': ['three'],
@@ -324,7 +395,7 @@ const hitOf = (entry: Entry, corrected: boolean): RateHit => ({
 })
 
 function typo(prepared: Prepared, norm: string): Near {
-  if (norm.length < 4 || norm.length > 48) return { hit: null, ambiguous: false }
+  if (norm.length < 4 || norm.length > 90) return { hit: null, ambiguous: false }
   const close = withinOne(norm, prepared.byNorm)
   if (close.hit || close.ambiguous || norm.length < 8) return close
   return withinTwo(norm, prepared.buckets)
@@ -355,12 +426,21 @@ export function rate(prepared: Prepared, raw: string): RateHit {
     }
   }
 
-  const named = prepared.surnames.get(norm)
-  if (named && named.length === 1) return hitOf(named[0], true)
+  for (const key of [norm, ...variants(norm)]) {
+    const named = prepared.surnames.get(key)
+    if (named && named.length === 1) return hitOf(named[0], true)
+  }
 
   let ambiguous = false
-  for (const candidate of [norm, ...singulars(norm)]) {
+  // Try with the article too: "the ptt" is one letter off "the pitt", "ptt" is too short to fix.
+  for (const candidate of new Set([norm, full, ...singulars(norm)])) {
     const near = typo(prepared, candidate)
+    if (near.hit) return hitOf(near.hit, true)
+    if (near.ambiguous) ambiguous = true
+  }
+  // A typo of a nickname or surname ("jaguers", "hoppr").
+  if (!ambiguous && norm.length >= 4) {
+    const near = withinOne(norm, prepared.shortForms)
     if (near.hit) return hitOf(near.hit, true)
     if (near.ambiguous) ambiguous = true
   }

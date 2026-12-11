@@ -1,9 +1,8 @@
 import type { Tier } from '../types'
 
-/** Prompts per dive, seconds per prompt and the countdown before the clock: same as krillion.io. */
+/** Prompts per dive and seconds per prompt: same as krillion.io. */
 export const ROUNDS = 7
 export const ROUND_SECONDS = 25
-export const COUNTDOWN_SECONDS = 3
 export const MAX_SCORE = ROUNDS * 100
 
 export type Round = {

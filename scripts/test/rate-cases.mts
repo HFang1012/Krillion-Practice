@@ -9,6 +9,8 @@ const sheets: Record<string, any> = {
   wine: { tiers: { plankton: ['Merlot', 'Red wine'], schooler: ['Riesling', 'Chardonnay', 'Zinfandel', 'Pinot Noir'] } },
   excl: { tiers: { plankton: ['Wow', 'Yay'] } },
   country: { tiers: { plankton: ['France', 'United States', 'United Kingdom'], schooler: ['Netherlands', 'South Korea', 'Ireland', 'Ivory Coast', 'Saint Lucia'] } },
+  nfl: { tiers: { plankton: ['San Francisco 49ers', 'Dallas Cowboys', 'Kansas City Chiefs'], schooler: ['Jacksonville Jaguars', 'New England Patriots', 'Los Angeles Rams', 'Los Angeles Chargers'], rare: ['Tampa Bay Buccaneers'] } },
+  mlb: { tiers: { plankton: ['Boston Red Sox', 'Toronto Blue Jays', 'Chicago White Sox'], schooler: ['Philadelphia 76ers'] } },
   city: { tiers: { plankton: ['Mexico City', 'Paris'], schooler: ['Quezon City', 'Kansas City'], rare: ['Ho Chi Minh City'] } },
 }
 const cases: [string, string, string][] = [
@@ -24,6 +26,11 @@ const cases: [string, string, string][] = [
   ['excl', 'woww', 'miss'], ['excl', 'yay!', 'exact Yay'],
   ['country', 'frnace', 'fix France'], ['country', 'france country', 'miss'], ['country', 'usa', 'fix United States'], ['country', 'holland', 'fix Netherlands'],
   ['country', 's korea', 'fix South Korea'], ['country', 'republic of ireland', 'fix Ireland'], ['country', 'the uk', 'fix United Kingdom'], ['country', 'st lucia', 'fix Saint Lucia'],
+  ['nfl', '49ers', 'fix San Francisco 49ers'], ['nfl', '49s', 'fix San Francisco 49ers'], ['nfl', 'niners', 'fix San Francisco 49ers'],
+  ['nfl', 'san francisco 49ers', 'exact San Francisco 49ers'], ['nfl', 'sf 49ers', 'fix San Francisco 49ers'], ['nfl', 'cowboys', 'fix Dallas Cowboys'],
+  ['nfl', 'jaguers', 'fix Jacksonville Jaguars'], ['nfl', 'pats', 'fix New England Patriots'], ['nfl', 'bucs', 'fix Tampa Bay Buccaneers'],
+  ['nfl', 'chiefs', 'fix Kansas City Chiefs'], ['nfl', 'los angeles', 'miss'], ['nfl', 'rams', 'fix Los Angeles Rams'],
+  ['mlb', 'red sox', 'fix Boston Red Sox'], ['mlb', 'blue jays', 'fix Toronto Blue Jays'], ['mlb', 'sox', 'miss'], ['mlb', 'sixers', 'fix Philadelphia 76ers'],
   ['city', 'mexico', 'fix Mexico City'], ['city', 'paris city', 'fix Paris'], ['city', 'quezon', 'fix Quezon City'], ['city', 'ho chi minh', 'fix Ho Chi Minh City'], ['city', 'kansas city', 'exact Kansas City'],
 ]
 let bad = 0
