@@ -29,7 +29,8 @@ export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (has
           <span className="mode-kicker">Mode 02</span>
           <span className="mode-name">Practice</span>
           <span className="mode-copy">
-            Type an answer and get the same tier, points, and depth. Extra hits raise that question. Next logs it.
+            The endless dive: 7 random prompts, 25 seconds each, same tiers and autocorrect. Dive after dive, with your
+            average and stats.
           </span>
         </button>
         <button type="button" className="mode-card" onClick={() => onNavigate('#/dictionary')}>

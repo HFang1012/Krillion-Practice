@@ -27,7 +27,6 @@ export function App() {
   const { index, error } = useBank()
   const [route, setRoute] = useState(readRoute)
   const [log, setLog] = useState<QuestionRecord[]>(() => loadLog())
-  const [livePoints, setLivePoints] = useState(0)
 
   useEffect(() => {
     const apply = () => setRoute(readRoute())
@@ -50,7 +49,7 @@ export function App() {
   }, [route.mode])
 
   const savedPoints = useMemo(() => log.reduce((sum, record) => sum + record.total, 0), [log])
-  const shownPoints = savedPoints + (route.mode === 'practice' ? livePoints : 0)
+  const shownPoints = savedPoints
   const depth = Math.min(1, shownPoints / 1800)
 
   function navigate(hash: string) {
@@ -67,7 +66,6 @@ export function App() {
       saveLog(next)
       return next
     })
-    setLivePoints(0)
   }
 
   function clearLog() {
@@ -105,13 +103,11 @@ export function App() {
       <Practice
         index={index}
         forcedId={route.promptId}
-        log={log}
         points={shownPoints}
         onHome={() => navigate('#/')}
         onClearForce={() => navigate('#/practice')}
         onAppend={append}
         onClearLog={clearLog}
-        onLivePoints={setLivePoints}
       />
     )
   } else {
