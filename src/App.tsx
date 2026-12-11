@@ -103,6 +103,7 @@ export function App() {
       <Practice
         index={index}
         forcedId={route.promptId}
+        points={shownPoints}
         onHome={() => navigate('#/')}
         onClearForce={() => navigate('#/practice')}
         onAppend={append}

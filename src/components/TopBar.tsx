@@ -5,11 +5,14 @@ export function TopBar({
   points,
   onHome,
   logCount,
+  onLog,
 }: {
   mode: 'Learn' | 'Practice' | 'Dictionary' | 'Strategy'
   points: number
   onHome: () => void
   logCount?: number
+  /** Opens a log panel instead of jumping to #log. */
+  onLog?: () => void
 }) {
   return (
     <header className="topbar">
@@ -20,7 +23,11 @@ export function TopBar({
         KRILLION <span>{mode}</span>
       </p>
       <div className="depth-read">
-        {logCount != null ? (
+        {logCount != null && onLog ? (
+          <button type="button" className="depth-log-btn" onClick={onLog}>
+            Log {logCount}
+          </button>
+        ) : logCount != null ? (
           <a href="#log">
             Log {logCount}
           </a>

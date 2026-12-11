@@ -20,6 +20,7 @@ import { Descending } from './Descending'
 import { DivePanel } from './DivePanel'
 import { OceanScene } from './OceanScene'
 import { Sprite } from './Sprite'
+import { TopBar } from './TopBar'
 
 type Leg = { meta: PromptMeta; shard: Shard; prepared: Prepared }
 
@@ -153,6 +154,7 @@ function loadCorrections(): boolean {
 export function Practice({
   index,
   forcedId,
+  points,
   onHome,
   onClearForce,
   onAppend,
@@ -160,6 +162,7 @@ export function Practice({
 }: {
   index: BankIndex
   forcedId: string | null
+  points: number
   onHome: () => void
   onClearForce: () => void
   onAppend: (record: QuestionRecord) => void
@@ -681,12 +684,16 @@ export function Practice({
     <div className={`dive-screen phase-${phase}`}>
       <OceanScene depthM={sceneDepth} sinking={phase === 'sinking'} />
 
-      <header className="dive-top">
-        <button type="button" className="hud-btn" onClick={onHome} aria-label="Back to the surface menu">
-          ☰
-        </button>
+      <div className="dive-chrome">
+        <TopBar
+          mode="Practice"
+          points={points}
+          onHome={onHome}
+          logCount={dives.length}
+          onLog={() => setLogOpen(true)}
+        />
         {inDive ? (
-          <>
+          <div className="dive-top">
             <div className="hud-box">
               <small>depth</small>
               <strong>{(total * 10).toLocaleString('en-US')}m</strong>
@@ -707,14 +714,9 @@ export function Practice({
                 {total}
               </strong>
             </div>
-          </>
-        ) : (
-          <span className="hud-spacer" />
-        )}
-        <button type="button" className="hud-btn" onClick={() => setLogOpen(true)} aria-label="Open the dive log">
-          ∞
-        </button>
-      </header>
+          </div>
+        ) : null}
+      </div>
 
       <main className="dive-stage">{stage}</main>
 
