@@ -11,6 +11,9 @@ const sheets: Record<string, any> = {
   country: { tiers: { plankton: ['France', 'United States', 'United Kingdom'], schooler: ['Netherlands', 'South Korea', 'Ireland', 'Ivory Coast', 'Saint Lucia'] } },
   nfl: { tiers: { plankton: ['San Francisco 49ers', 'Dallas Cowboys', 'Kansas City Chiefs'], schooler: ['Jacksonville Jaguars', 'New England Patriots', 'Los Angeles Rams', 'Los Angeles Chargers'], rare: ['Tampa Bay Buccaneers'] } },
   mlb: { tiers: { plankton: ['Boston Red Sox', 'Toronto Blue Jays', 'Chicago White Sox'], schooler: ['Philadelphia 76ers'] } },
+  games: { tiers: { plankton: ['Grand Theft Auto V', 'Call of Duty', 'Minecraft'], schooler: ['The Legend of Zelda: Breath of the Wild', 'Red Dead Redemption 2'], rare: ['Super Smash Bros. Ultimate'] } },
+  films: { tiers: { plankton: ['The Lord of the Rings', 'Star Wars'], schooler: ['Kentucky Fried Chicken', 'Ultimate Fighting Championship', 'Teenage Mutant Ninja Turtles'] } },
+  clash: { tiers: { plankton: ['Los Angeles Lakers', 'Los Angeles Clippers', 'Golden State Warriors'] } },
   city: { tiers: { plankton: ['Mexico City', 'Paris'], schooler: ['Quezon City', 'Kansas City'], rare: ['Ho Chi Minh City'] } },
 }
 const cases: [string, string, string][] = [
@@ -31,6 +34,12 @@ const cases: [string, string, string][] = [
   ['nfl', 'jaguers', 'fix Jacksonville Jaguars'], ['nfl', 'pats', 'fix New England Patriots'], ['nfl', 'bucs', 'fix Tampa Bay Buccaneers'],
   ['nfl', 'chiefs', 'fix Kansas City Chiefs'], ['nfl', 'los angeles', 'miss'], ['nfl', 'rams', 'fix Los Angeles Rams'],
   ['mlb', 'red sox', 'fix Boston Red Sox'], ['mlb', 'blue jays', 'fix Toronto Blue Jays'], ['mlb', 'sox', 'miss'], ['mlb', 'sixers', 'fix Philadelphia 76ers'],
+  ['games', 'gta v', 'fix Grand Theft Auto V'], ['games', 'gtav', 'fix Grand Theft Auto V'], ['games', 'gta 5', 'miss'],
+  ['games', 'cod', 'fix Call of Duty'], ['games', 'rdr2', 'fix Red Dead Redemption 2'], ['games', 'rdr 2', 'fix Red Dead Redemption 2'],
+  ['games', 'ssbu', 'fix Super Smash Bros. Ultimate'], ['games', 'botw', 'fix The Legend of Zelda: Breath of the Wild'],
+  ['films', 'lotr', 'fix The Lord of the Rings'], ['films', 'kfc', 'fix Kentucky Fried Chicken'], ['films', 'u.f.c.', 'fix Ultimate Fighting Championship'],
+  ['films', 'tmnt', 'fix Teenage Mutant Ninja Turtles'], ['films', 'sw', 'miss'],
+  ['clash', 'lal', 'fix Los Angeles Lakers'], ['clash', 'lac', 'fix Los Angeles Clippers'], ['clash', 'gsw', 'fix Golden State Warriors'],
   ['city', 'mexico', 'fix Mexico City'], ['city', 'paris city', 'fix Paris'], ['city', 'quezon', 'fix Quezon City'], ['city', 'ho chi minh', 'fix Ho Chi Minh City'], ['city', 'kansas city', 'exact Kansas City'],
 ]
 let bad = 0

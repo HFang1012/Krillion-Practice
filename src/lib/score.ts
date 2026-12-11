@@ -23,6 +23,8 @@ export type Prepared = {
   surnames: Map<string, Entry[]>
   /** The same short forms, one answer each, so a typo of a nickname is still caught. */
   shortForms: Map<string, Entry>
+  /** Initials of multi-word answers ("lotr" → The Lord of the Rings), one answer each. */
+  acronyms: Map<string, Entry>
 }
 
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz0123456789 '
@@ -158,7 +160,59 @@ export function prepare(shard: Shard): Prepared {
   for (const [key, list] of surnames) {
     if (list.length === 1 && !byNorm.has(key)) shortForms.set(key, list[0])
   }
-  return { byNorm, buckets, surnames, shortForms }
+  return { byNorm, buckets, surnames, shortForms, acronyms: buildAcronyms(byNorm) }
+}
+
+const SMALL_WORDS = new Set(['of', 'the', 'and', 'a', 'an', 'in', 'on', 'for', 'to', 'at', 'by', 'with', 'de', 'la', 'le', 'du', 'del'])
+const NUMBER_WORD = /^(?:\d+|[ivx]+)$/
+
+/**
+ * Every way someone might abbreviate a multi-word answer:
+ *   The Lord of the Rings → lotr, lr · Grand Theft Auto V → gtav, gta v
+ *   Ultimate Fighting Championship → ufc · Kentucky Fried Chicken → kfc
+ */
+export function acronymKeys(norm: string): string[] {
+  const words = stripArticle(norm).split(' ').filter(Boolean)
+  if (words.length < 2) return []
+  const tail = words.length > 2 && NUMBER_WORD.test(words[words.length - 1]) ? words[words.length - 1] : null
+  const body = tail ? words.slice(0, -1) : words
+  if (body.length < 2) return []
+  const initials = (list: string[]) => list.map((word) => (/^\d+$/.test(word) ? word : word[0])).join('')
+  const forms = new Set<string>([initials(body)])
+  const content = body.filter((word) => !SMALL_WORDS.has(word))
+  if (content.length >= 2) forms.add(initials(content))
+  const keys = new Set<string>()
+  for (const form of forms) {
+    if (form.length < 3 && !tail) continue
+    keys.add(form)
+    if (tail) {
+      keys.add(form + tail)
+      keys.add(`${form} ${tail}`)
+    }
+  }
+  return [...keys]
+}
+
+function buildAcronyms(byNorm: Map<string, Entry>): Map<string, Entry> {
+  const found = new Map<string, Entry | null>()
+  const seen = new Set<Entry>()
+  for (const entry of byNorm.values()) {
+    if (seen.has(entry)) continue
+    seen.add(entry)
+    // "The Legend of Zelda: Breath of the Wild" → also botw (and loz) from each side of the colon.
+    const parts = entry.answer.split(/\s*[:–—]\s+|\s+-\s+/).map(normalize).filter(Boolean)
+    const keys = new Set([entry.norm, ...(parts.length > 1 ? parts : [])].flatMap(acronymKeys))
+    for (const key of keys) {
+      const prev = found.get(key)
+      // Two answers share the initials: neither gets them.
+      found.set(key, prev === undefined || prev === entry ? entry : null)
+    }
+  }
+  const acronyms = new Map<string, Entry>()
+  for (const [key, entry] of found) {
+    if (entry && !byNorm.has(key)) acronyms.set(key, entry)
+  }
+  return acronyms
 }
 
 type Near = { hit: Entry | null; ambiguous: boolean }
@@ -431,6 +485,14 @@ export function rate(prepared: Prepared, raw: string): RateHit {
     if (named && named.length === 1) return hitOf(named[0], true)
   }
 
+  // Initials: "N.Y.C." and "n y c" read as "nyc"; a plural acronym ("ufcs") too.
+  const squeezed = /^(?:[a-z0-9] )+[a-z0-9]$/.test(norm) ? norm.replace(/ /g, '') : norm
+  const acronym =
+    prepared.acronyms.get(squeezed) ??
+    (squeezed.endsWith('s') ? prepared.acronyms.get(squeezed.slice(0, -1)) : undefined)
+  // Short guesses are far likelier to be initials than a typo; longer ones get the typo check first.
+  if (acronym && squeezed.length <= 5) return hitOf(acronym, true)
+
   let ambiguous = false
   // Try with the article too: "the ptt" is one letter off "the pitt", "ptt" is too short to fix.
   for (const candidate of new Set([norm, full, ...singulars(norm)])) {
@@ -444,6 +506,7 @@ export function rate(prepared: Prepared, raw: string): RateHit {
     if (near.hit) return hitOf(near.hit, true)
     if (near.ambiguous) ambiguous = true
   }
+  if (acronym) return hitOf(acronym, true)
   return MISS(norm, ambiguous)
 }
 
