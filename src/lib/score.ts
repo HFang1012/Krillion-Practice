@@ -16,6 +16,8 @@ export type Entry = {
 export type Prepared = {
   byNorm: Map<string, Entry>
   buckets: Map<number, Entry[]>
+  /** Last word of a person's name ("hopper" → Jim Hopper), when only one name ends with it. */
+  surnames: Map<string, Entry[]>
 }
 
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz0123456789 '
@@ -88,6 +90,17 @@ function editAtMost(a: string, b: string, max: number): number | null {
   return ROW[bLen] <= max ? ROW[bLen] : null
 }
 
+/** krillion.io ignores a leading article: "the pad thai" and "a latte" are exact hits. */
+export function stripArticle(norm: string): string {
+  return norm.replace(/^(?:the|a|an) (?=\S)/, '')
+}
+
+/** Looks like a person: two or three capitalised words ("Jim Hopper", "Steve Harrington"). */
+function isName(answer: string): boolean {
+  const words = answer.trim().split(/\s+/)
+  return words.length >= 2 && words.length <= 3 && words.every((word) => /^[A-Z][a-zA-Z'.-]+$/.test(word))
+}
+
 export function prepare(shard: Shard): Prepared {
   const byNorm = new Map<string, Entry>()
   for (const tier of TIERS) {
@@ -100,21 +113,41 @@ export function prepare(shard: Shard): Prepared {
       byNorm.set(norm, { answer, tier, score, norm, mask: charMask(norm) })
     }
   }
+  // "The Office" is also reachable as "office", unless that is an answer of its own.
+  for (const entry of [...byNorm.values()]) {
+    const bare = stripArticle(entry.norm)
+    if (bare !== entry.norm && !byNorm.has(bare)) byNorm.set(bare, entry)
+  }
   const buckets = new Map<number, Entry[]>()
+  const surnames = new Map<string, Entry[]>()
+  const seen = new Set<Entry>()
   for (const entry of byNorm.values()) {
+    if (seen.has(entry)) continue
+    seen.add(entry)
     const list = buckets.get(entry.norm.length)
     if (list) list.push(entry)
     else buckets.set(entry.norm.length, [entry])
+    if (isName(entry.answer)) {
+      const last = entry.norm.split(' ').pop()!
+      if (last.length >= 4) {
+        const named = surnames.get(last)
+        if (named) named.push(entry)
+        else surnames.set(last, [entry])
+      }
+    }
   }
-  return { byNorm, buckets }
+  return { byNorm, buckets, surnames }
 }
 
-function withinOne(norm: string, byNorm: Map<string, Entry>): Entry | null {
+type Near = { hit: Entry | null; ambiguous: boolean }
+
+function withinOne(norm: string, byNorm: Map<string, Entry>): Near {
   const hits: Entry[] = []
   const seen = new Set<string>()
   const consider = (candidate: string) => {
     const hit = byNorm.get(candidate)
-    if (!hit || seen.has(hit.norm) || hit.norm === norm) return
+    // krillion.io never fixes a typo into an answer shorter than four letters ("woww" is not "wow").
+    if (!hit || seen.has(hit.norm) || hit.norm === norm || hit.norm.length < 4) return
     seen.add(hit.norm)
     hits.push(hit)
   }
@@ -131,16 +164,16 @@ function withinOne(norm: string, byNorm: Map<string, Entry>): Entry | null {
     }
   }
 
-  if (hits.length === 0) return null
+  if (hits.length === 0) return { hit: null, ambiguous: false }
   hits.sort(
     (a, b) => sharedPrefix(norm, b.norm) - sharedPrefix(norm, a.norm) || b.score - a.score,
   )
-  if (hits.length === 1) return hits[0]
-  if (sharedPrefix(norm, hits[0].norm) > sharedPrefix(norm, hits[1].norm)) return hits[0]
-  return null
+  if (hits.length === 1) return { hit: hits[0], ambiguous: false }
+  if (sharedPrefix(norm, hits[0].norm) > sharedPrefix(norm, hits[1].norm)) return { hit: hits[0], ambiguous: false }
+  return { hit: null, ambiguous: true }
 }
 
-function withinTwo(norm: string, buckets: Map<number, Entry[]>): Entry | null {
+function withinTwo(norm: string, buckets: Map<number, Entry[]>): Near {
   const queryMask = charMask(norm)
   let found: Entry | null = null
   for (let length = norm.length - 2; length <= norm.length + 2; length += 1) {
@@ -150,11 +183,116 @@ function withinTwo(norm: string, buckets: Map<number, Entry[]>): Entry | null {
       if (bitCount(queryMask ^ entry.mask) > 4) continue
       const distance = editAtMost(norm, entry.norm, 2)
       if (distance == null || distance < 1 || distance > 2) continue
-      if (found && found.norm !== entry.norm) return null
+      if (found && found.norm !== entry.norm) return { hit: null, ambiguous: true }
       found = entry
     }
   }
-  return found
+  return { hit: found, ambiguous: false }
+}
+
+/** Whole-phrase aliases krillion.io accepts as a correction ("usa" → United States). */
+const PHRASE_ALIASES: Record<string, string[]> = {
+  usa: ['united states'],
+  us: ['united states'],
+  america: ['united states'],
+  'united states of america': ['united states'],
+  'the us': ['united states'],
+  'the usa': ['united states'],
+  uk: ['united kingdom'],
+  'the uk': ['united kingdom'],
+  'great britain': ['united kingdom'],
+  britain: ['united kingdom'],
+  holland: ['netherlands'],
+  'the netherlands': ['netherlands'],
+  uae: ['united arab emirates'],
+  drc: ['democratic republic of the congo', 'dr congo'],
+  'dr congo': ['democratic republic of the congo'],
+  czechia: ['czech republic'],
+  'czech republic': ['czechia'],
+  burma: ['myanmar'],
+  myanmar: ['burma'],
+  'ivory coast': ['cote d ivoire'],
+  'cote d ivoire': ['ivory coast'],
+  swaziland: ['eswatini'],
+  eswatini: ['swaziland'],
+  'east timor': ['timor leste'],
+  'timor leste': ['east timor'],
+  ussr: ['soviet union'],
+  nyc: ['new york city', 'new york'],
+  'new york city': ['new york'],
+  la: ['los angeles'],
+  sf: ['san francisco'],
+  dc: ['washington dc', 'washington d c'],
+  'washington dc': ['washington'],
+  vegas: ['las vegas'],
+  philly: ['philadelphia'],
+  nola: ['new orleans'],
+  'hot coco': ['hot cocoa', 'hot chocolate'],
+  'hot cocoa': ['hot chocolate'],
+}
+
+/** Word-level abbreviations, tried in both directions. */
+const WORD_ALIASES: Record<string, string[]> = {
+  s: ['south'],
+  n: ['north'],
+  e: ['east'],
+  w: ['west'],
+  st: ['saint', 'street'],
+  saint: ['st'],
+  mt: ['mount', 'mountain'],
+  mount: ['mt'],
+  ft: ['fort'],
+  fort: ['ft'],
+  dr: ['doctor'],
+  doctor: ['dr'],
+  mr: ['mister'],
+  mister: ['mr'],
+  jr: ['junior'],
+  sr: ['senior'],
+  and: ['n'],
+  '1': ['one'],
+  '2': ['two'],
+  '3': ['three'],
+  '4': ['four'],
+  '5': ['five'],
+}
+
+/** Place words that krillion.io's aliases add or drop ("mexico city" ↔ "mexico"). */
+const PLACE_WORDS = ['city', 'town', 'village', 'island', 'islands', 'state', 'province', 'county', 'district']
+const PREFIXES = ['republic of ', 'the republic of ', 'kingdom of ', 'state of ', 'city of ', 'principality of ']
+
+function singulars(norm: string): string[] {
+  const out: string[] = []
+  if (norm.length < 4) return out
+  if (norm.endsWith('ies')) out.push(norm.slice(0, -3) + 'y')
+  if (norm.endsWith('es')) out.push(norm.slice(0, -2))
+  if (norm.endsWith('s') && !norm.endsWith('ss')) out.push(norm.slice(0, -1))
+  return out
+}
+
+/** Every alternate spelling of the guess that krillion.io would correct to a listed answer. */
+function variants(norm: string): string[] {
+  const out = new Set<string>()
+  const add = (value: string) => {
+    const v = value.replace(/\s+/g, ' ').trim()
+    if (v && v !== norm) out.add(v)
+  }
+  for (const alias of PHRASE_ALIASES[norm] ?? []) add(alias)
+  for (const one of singulars(norm)) add(one)
+  // The plural is listed and the guess is singular.
+  add(norm + 's')
+  add(norm + 'es')
+  if (/[^aeiou]y$/.test(norm)) add(norm.slice(0, -1) + 'ies')
+  for (const prefix of PREFIXES) if (norm.startsWith(prefix)) add(norm.slice(prefix.length))
+  const words = norm.split(' ')
+  words.forEach((word, i) => {
+    for (const swap of WORD_ALIASES[word] ?? []) add([...words.slice(0, i), swap, ...words.slice(i + 1)].join(' '))
+  })
+  const last = words[words.length - 1]
+  if (words.length > 1 && PLACE_WORDS.includes(last)) add(words.slice(0, -1).join(' '))
+  for (const place of PLACE_WORDS) add(`${norm} ${place}`)
+  if (words.length > 1) add(words.join(''))
+  return [...out]
 }
 
 export type RateHit = {
@@ -162,51 +300,71 @@ export type RateHit = {
   tier: Tier | 'noecho'
   score: number
   answer: string | null
+  /** True when the guess was not the listed spelling: krillion.io shows these as a correction first. */
   corrected: boolean
+  /** Close to more than one answer: krillion.io says "Check your spelling." */
+  checkSpelling?: boolean
 }
 
-export function rate(prepared: Prepared, raw: string): RateHit {
-  const norm = normalize(raw)
-  if (!norm) {
-    return { norm, tier: 'noecho', score: 0, answer: null, corrected: false }
-  }
-  const exact = prepared.byNorm.get(norm)
-  if (exact) {
-    return {
-      norm: exact.norm,
-      tier: exact.tier,
-      score: exact.score,
-      answer: exact.answer,
-      corrected: false,
-    }
-  }
-  if (norm.length < 4 || norm.length > 48) {
-    return { norm, tier: 'noecho', score: 0, answer: null, corrected: false }
-  }
+const MISS = (norm: string, checkSpelling = false): RateHit => ({
+  norm,
+  tier: 'noecho',
+  score: 0,
+  answer: null,
+  corrected: false,
+  ...(checkSpelling ? { checkSpelling: true } : {}),
+})
+
+const hitOf = (entry: Entry, corrected: boolean): RateHit => ({
+  norm: entry.norm,
+  tier: entry.tier,
+  score: entry.score,
+  answer: entry.answer,
+  corrected,
+})
+
+function typo(prepared: Prepared, norm: string): Near {
+  if (norm.length < 4 || norm.length > 48) return { hit: null, ambiguous: false }
   const close = withinOne(norm, prepared.byNorm)
-  if (close) {
-    return {
-      norm: close.norm,
-      tier: close.tier,
-      score: close.score,
-      answer: close.answer,
-      corrected: true,
+  if (close.hit || close.ambiguous || norm.length < 8) return close
+  return withinTwo(norm, prepared.buckets)
+}
+
+/**
+ * Rates a guess the way krillion.io does, as far as its behaviour can be seen from outside:
+ * case, accents, punctuation and a leading "the/a/an" never matter; plurals, common
+ * abbreviations and aliases, a surname on its own, and typos a letter or two off are
+ * offered as corrections; a guess close to several answers asks you to check the spelling.
+ */
+export function rate(prepared: Prepared, raw: string): RateHit {
+  const full = normalize(raw)
+  if (!full) return MISS(full)
+  const norm = stripArticle(full)
+
+  const exact = prepared.byNorm.get(full) ?? prepared.byNorm.get(norm)
+  if (exact) return hitOf(exact, false)
+
+  for (const variant of variants(norm)) {
+    const hit = prepared.byNorm.get(variant) ?? prepared.byNorm.get(stripArticle(variant))
+    if (hit) return hitOf(hit, true)
+  }
+  if (PHRASE_ALIASES[full]) {
+    for (const alias of PHRASE_ALIASES[full]) {
+      const hit = prepared.byNorm.get(alias)
+      if (hit) return hitOf(hit, true)
     }
   }
-  if (norm.length < 8) {
-    return { norm, tier: 'noecho', score: 0, answer: null, corrected: false }
+
+  const named = prepared.surnames.get(norm)
+  if (named && named.length === 1) return hitOf(named[0], true)
+
+  let ambiguous = false
+  for (const candidate of [norm, ...singulars(norm)]) {
+    const near = typo(prepared, candidate)
+    if (near.hit) return hitOf(near.hit, true)
+    if (near.ambiguous) ambiguous = true
   }
-  const farther = withinTwo(norm, prepared.buckets)
-  if (farther) {
-    return {
-      norm: farther.norm,
-      tier: farther.tier,
-      score: farther.score,
-      answer: farther.answer,
-      corrected: true,
-    }
-  }
-  return { norm, tier: 'noecho', score: 0, answer: null, corrected: false }
+  return MISS(norm, ambiguous)
 }
 
 export function spreadAnswers(list: string[], count: number): string[] {

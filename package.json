@@ -11,7 +11,8 @@
     "strategy": "node scripts/build-strategy.mjs",
     "lexicon": "node scripts/build-lexicon.mjs",
     "party": "node scripts/build-party.mjs",
-    "test:solver": "node scripts/test/eval-solver.mjs"
+    "test:solver": "node scripts/test/eval-solver.mjs",
+    "test:rate": "node --experimental-strip-types --no-warnings scripts/test/rate-cases.mts"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "0.2.86",

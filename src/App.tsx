@@ -103,7 +103,6 @@ export function App() {
       <Practice
         index={index}
         forcedId={route.promptId}
-        points={shownPoints}
         onHome={() => navigate('#/')}
         onClearForce={() => navigate('#/practice')}
         onAppend={append}
@@ -127,7 +126,7 @@ export function App() {
         <span />
       </div>
       {body}
-      {index && index.prompts.length ? <AskKrill index={index} /> : null}
+      {index && index.prompts.length && route.mode !== 'practice' ? <AskKrill index={index} /> : null}
     </div>
   )
 }
