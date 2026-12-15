@@ -1,5 +1,6 @@
 import type { BankIndex } from '../types'
 import { publicUrl } from '../lib/publicUrl'
+import { Byline } from './Byline'
 
 export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (hash: string) => void }) {
   return (
@@ -7,6 +8,7 @@ export function Home({ index, onNavigate }: { index: BankIndex; onNavigate: (has
       <img className="sprite krill bob hero-krill" src={publicUrl('art/krillion.png')} alt="" width={120} height={120} />
       <p className="eyebrow">KRILLION</p>
       <h1>the practice dive</h1>
+      <Byline />
       <p className="tagline">one in a krillion.</p>
       <aside className="fair-play" role="note">
         <p className="fair-play-title">⚠ Play fair</p>

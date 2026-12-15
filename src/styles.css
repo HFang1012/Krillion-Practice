@@ -1655,3 +1655,88 @@ h1 {
 }
 .hud-btn:hover { border-color: var(--glow); color: var(--glow); }
 .hud-pips small { text-shadow: 0 1px 2px rgba(5, 10, 20, 0.9), 0 0 6px rgba(5, 10, 20, 0.8); }
+
+/* "by hucklberi" under the home title: hover the name for the card */
+.byline { position: relative; z-index: 20; margin: -2px 0 2px; color: var(--muted); font-size: 22px; letter-spacing: 0.06em; }
+.who { display: inline-block; }
+.who-name {
+  padding: 0; border: 0; background: none;
+  color: var(--glow); letter-spacing: 0.06em;
+  text-decoration: underline 2px rgba(255, 93, 143, 0.7); text-underline-offset: 4px;
+  transition: color 0.14s ease, text-decoration-color 0.14s ease, text-shadow 0.14s ease;
+}
+.who.open .who-name, .who-name:hover { color: var(--gold); text-decoration-color: var(--gold); text-shadow: 0 0 12px rgba(255, 209, 102, 0.55); }
+.who-card {
+  position: absolute; left: 50%; top: calc(100% + 16px);
+  display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center;
+  width: max-content; max-width: calc(100vw - 32px); padding: 14px 18px 14px 14px;
+  text-align: left; letter-spacing: normal; text-transform: none; color: var(--text);
+  background:
+    linear-gradient(180deg, rgba(77, 227, 255, 0.08), transparent 60%),
+    #060c18;
+  border: 2px solid var(--glow);
+  box-shadow: 6px 6px 0 rgba(255, 93, 143, 0.5), 0 0 28px rgba(77, 227, 255, 0.18);
+  transform: translate(-50%, -8px) scale(0.92); transform-origin: 50% 0;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.14s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+.who.open .who-card {
+  opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1);
+  transition: opacity 0.14s ease, transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s;
+}
+/* a bridge so the mouse can cross the gap, and a pixel notch pointing at the name */
+.who-card::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 18px; }
+.who-card::after {
+  content: ""; position: absolute; left: 50%; top: -8px; width: 12px; height: 12px;
+  background: #07101e; border-left: 2px solid var(--glow); border-top: 2px solid var(--glow);
+  transform: translateX(-50%) rotate(45deg);
+}
+.who-pic {
+  position: relative; width: 76px; height: 76px;
+  border: 2px solid var(--gold); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+  background: #0b1526;
+}
+.who-pic img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.who-bubble {
+  position: absolute; bottom: 6px; border: 2px solid rgba(77, 227, 255, 0.7); border-radius: 50%;
+  opacity: 0; pointer-events: none;
+}
+.who-bubble.b1 { left: -10px; width: 8px; height: 8px; }
+.who-bubble.b2 { left: -4px; width: 12px; height: 12px; }
+.who-bubble.b3 { right: -10px; width: 7px; height: 7px; }
+.who.open .who-bubble { animation: who-bubble 1.6s ease-out infinite; }
+.who.open .who-bubble.b2 { animation-delay: 0.5s; }
+.who.open .who-bubble.b3 { animation-delay: 1s; }
+@keyframes who-bubble {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-70px) translateX(4px); }
+}
+.who-info { min-width: 0; display: grid; gap: 4px; }
+.who-title { color: var(--gold); font-size: 30px; font-weight: 400; line-height: 1; letter-spacing: 0.04em; text-shadow: 2px 2px 0 rgba(255, 93, 143, 0.55); }
+.who-row { display: grid; grid-template-columns: 78px auto; align-items: center; gap: 8px; font-size: 20px; }
+.who-k {
+  justify-self: start; padding: 0 6px; font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase;
+  border: 2px solid currentColor;
+}
+.who-k.discord { color: #9aa6ff; }
+.who-k.email { color: var(--gold); }
+.who-k.site { color: var(--glow); }
+.who-v {
+  justify-self: start; padding: 0; border: 0; background: none; color: var(--text);
+  text-decoration: underline 2px transparent; text-underline-offset: 3px;
+  transition: color 0.12s ease, text-decoration-color 0.12s ease;
+}
+button.who-v { cursor: copy; }
+.who-v:hover { color: var(--glow); text-decoration-color: var(--pink); }
+@media (max-width: 460px) {
+  .who-card { gap: 10px; padding: 12px; }
+  .who-pic { width: 60px; height: 60px; }
+  .who-title { font-size: 26px; }
+  .who-row { grid-template-columns: 1fr; gap: 0; font-size: 18px; }
+  .who-v { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .who-card, .who.open .who-card { transform: translate(-50%, 0); transition-property: opacity, visibility; }
+  .who.open .who-bubble { animation: none; }
+}
