@@ -3,9 +3,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main, master]
-  # Pull new dives into the dictionary automatically, every 3 hours.
+  # Pull the new day's dive into the answer bank once a day, at 09:17 UTC
+  # (early morning in the US, after the day's dive is published).
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
